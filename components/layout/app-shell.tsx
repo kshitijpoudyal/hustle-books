@@ -10,7 +10,7 @@ import OnboardingController from '@/components/onboarding/onboarding-controller'
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const showNav = pathname !== '/login'
+  const showNav = pathname !== '/login' && !pathname.startsWith('/auth')
 
   return (
     <FeatureFlagsProvider>
