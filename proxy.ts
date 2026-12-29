@@ -3,9 +3,6 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { safeNextPath } from '@/lib/utils/auth'
 
 export async function proxy(request: NextRequest) {
-  // Kshitij Studio API: authenticated by its own Studio token, not a user session
-  if (request.nextUrl.pathname.startsWith('/api/studio/')) return NextResponse.next()
-
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
