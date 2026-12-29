@@ -1,4 +1,5 @@
 import { RateSnapshot } from '@/lib/types'
+import { IRS_BUSINESS_MILEAGE_RATES } from '@/lib/utils/constants'
 
 // Fuel cost per trip — ALWAYS uses snapshot rates, never "current" rates
 // when saving/updating an income entry with the actual mileage method (gas price × miles ÷ MPG). This bakes fuel_cost_at_log into the DB row.
@@ -10,6 +11,35 @@ export function calcFuelCost(mileage: number, snapshot: RateSnapshot): number {
 //  when saving/updating an income entry with the irs mileage method. Bakes fuel_cost_at_log = mileage × irs_rate permanently into the DB row.
 export function calcMileageDeduction(mileage: number, snapshot: RateSnapshot): number {
   return mileage * snapshot.irs_rate
+}
+
+// Published IRS rate in force on a YYYY-MM-DD date. Dates before the first listed rate use the first.
+export function getIrsRateForDate(date: string): number {
+  const match = IRS_BUSINESS_MILEAGE_RATES.findLast(r => r.from <= date)
+  return (match ?? IRS_BUSINESS_MILEAGE_RATES[0]).rate
+}
+
+export interface IrsDeductionLine {
+  rate: number
+  miles: number
+  deduction: number
+}
+
+// Tax-return mileage deduction: each trip uses the published IRS rate for its own date.
+// Grouped by rate (oldest first) because a period can span a rate change, e.g. July 1, 2026.
+// Reporting only — does not touch the baked-in fuel_cost_at_log.
+export function calcIrsDeduction(
+  entries: { date: string; mileage: number | null }[]
+): { total: number; lines: IrsDeductionLine[] } {
+  const milesByRate = new Map<number, number>()
+  for (const entry of [...entries].sort((a, b) => a.date.localeCompare(b.date))) {
+    const miles = Number(entry.mileage ?? 0)
+    if (miles <= 0) continue
+    const rate = getIrsRateForDate(entry.date)
+    milesByRate.set(rate, (milesByRate.get(rate) ?? 0) + miles)
+  }
+  const lines = [...milesByRate].map(([rate, miles]) => ({ rate, miles, deduction: miles * rate }))
+  return { total: lines.reduce((sum, line) => sum + line.deduction, 0), lines }
 }
 
 // Determine which method to use based on user preference
