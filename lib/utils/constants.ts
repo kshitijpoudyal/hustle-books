@@ -76,6 +76,24 @@ export const DEFAULT_RATE_SNAPSHOT = {
 
 export const IRS_MILEAGE_RATE_DEFAULT = 72.5
 
+// Published IRS business mileage rates in $/mile, oldest first. Each rate applies from its
+// date until the next one starts. The IRS can change the rate mid-year (2022 and 2026).
+// Add the new rate here when it is announced: https://www.irs.gov/tax-professionals/standard-mileage-rates
+export const IRS_BUSINESS_MILEAGE_RATES: { from: string; rate: number }[] = [
+  { from: '2018-01-01', rate: 0.545 },
+  { from: '2019-01-01', rate: 0.58 },
+  { from: '2020-01-01', rate: 0.575 },
+  { from: '2021-01-01', rate: 0.56 },
+  { from: '2022-01-01', rate: 0.585 },
+  { from: '2022-07-01', rate: 0.625 },
+  { from: '2023-01-01', rate: 0.655 },
+  { from: '2024-01-01', rate: 0.67 },
+  { from: '2025-01-01', rate: 0.7 },
+  { from: '2026-01-01', rate: 0.725 },
+  { from: '2026-07-01', rate: 0.76 },
+  { from: '2027-01-01', rate: 0.765 },
+]
+
 export const EXPENSE_PRESETS: Record<string, number[]> = {
   fuel:        [30, 50, 70],
   fees:        [5,  10, 25],

@@ -2,10 +2,11 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { fetchDashboardRaw } from '@/lib/data/dashboard'
-import { calcNetProfit, calcTaxSetAside } from '@/lib/utils/calculations'
+import { calcIrsDeduction, calcNetProfit, calcTaxSetAside } from '@/lib/utils/calculations'
 import { daysSince } from '@/lib/utils/formatters'
 import { getCached, setCached } from '@/lib/utils/query-cache'
 import { useUserSettings } from '@/lib/context/user-settings-context'
+import type { IrsDeductionLine } from '@/lib/utils/calculations'
 import type { RateSnapshot, Hustle, TransactionEntry } from '@/lib/types'
 import type { DashboardRaw } from '@/lib/data/dashboard'
 
@@ -42,6 +43,8 @@ export interface DashboardData {
   totalDepreciation: number
   totalFuelCost: number
   totalMileage: number
+  /** Mileage deduction at the published IRS rate for each trip's date */
+  irsDeduction: { total: number; lines: IrsDeductionLine[] }
   activeSnapshot: RateSnapshot | null
   snapshotDaysOld: number
   weeklyBars: WeeklyBar[]
@@ -232,6 +235,7 @@ export function useDashboard(period: Period = 'month', customRange?: { start: st
   const totalDepreciation = useMemo(() => filteredIncome.reduce((s, r) => s + Number(r.depreciation_cost_at_log ?? 0), 0), [filteredIncome])
   const totalFuelCost = useMemo(() => filteredIncome.reduce((s, r) => s + Number(r.fuel_cost_at_log ?? 0), 0), [filteredIncome])
   const totalMileage = useMemo(() => filteredIncome.reduce((s, r) => s + Number(r.mileage ?? 0), 0), [filteredIncome])
+  const irsDeduction = useMemo(() => calcIrsDeduction(filteredIncome), [filteredIncome])
   const netProfit = useMemo(() => calcNetProfit(totalIncome, totalExpenses, includeTaxInProfit ? taxRate : 0, totalCogs, taxableIncome, includeDeprInProfit ? totalDepreciation : 0), [totalIncome, taxableIncome, totalExpenses, taxRate, totalCogs, totalDepreciation, includeDeprInProfit, includeTaxInProfit])
   const taxSetAside = calcTaxSetAside(taxableIncome, taxRate)
 
@@ -263,6 +267,7 @@ export function useDashboard(period: Period = 'month', customRange?: { start: st
     totalDepreciation,
     totalFuelCost,
     totalMileage,
+    irsDeduction,
     activeSnapshot: raw.activeSnapshot,
     snapshotDaysOld,
     weeklyBars,

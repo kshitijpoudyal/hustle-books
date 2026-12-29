@@ -3,7 +3,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { ChevronDown, Check } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { calcMileageDeduction } from '@/lib/utils/calculations'
 import { useDashboard } from '@/lib/hooks/use-dashboard'
 import { formatCurrency, formatMileage, formatIrsRate, formatTaxRate } from '@/lib/utils/formatters'
 import StatCard from '@/components/shared/stat-card'
@@ -126,6 +125,7 @@ export default function TaxPage() {
     taxableIncome,
     taxSetAside,
     totalMileage,
+    irsDeduction: { total: irsDeduction, lines: irsLines },
     totalDepreciation,
     totalFuelCost,
     hustleStats,
@@ -134,7 +134,10 @@ export default function TaxPage() {
   } = useDashboard('year', customRange)
 
   const nonTaxableIncome = totalIncome - taxableIncome
-  const irsDeduction = activeSnapshot ? calcMileageDeduction(totalMileage, activeSnapshot) : 0
+  const irsRates = irsLines.map(line => formatIrsRate(line.rate)).join(' + ')
+  const irsDeductionSub = irsLines.length > 1
+    ? `${irsLines.length} IRS rates by trip date`
+    : irsLines.length === 1 ? `${irsRates} × ${formatMileage(irsLines[0].miles)}` : undefined
 
   return (
     <div className="min-h-screen bg-[var(--surface)]">
@@ -177,7 +180,7 @@ export default function TaxPage() {
             <StatCard
               label="IRS Mileage Deduction"
               value={formatCurrency(irsDeduction)}
-              sub={activeSnapshot ? `${formatIrsRate(activeSnapshot.irs_rate)} × ${formatMileage(totalMileage)}` : undefined}
+              sub={irsDeductionSub}
               height="h-36"
               loading={loading}
             />
@@ -243,9 +246,11 @@ export default function TaxPage() {
                 <div className="flex justify-between items-center">
                   <div>
                     <p className="font-headline font-semibold text-sm text-[var(--on-surface-variant)]">IRS Standard Deduction</p>
-                    <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">
-                      {formatMileage(totalMileage)} × {activeSnapshot ? formatIrsRate(activeSnapshot.irs_rate) : '—'}
-                    </p>
+                    {irsLines.map(line => (
+                      <p key={line.rate} className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">
+                        {formatMileage(line.miles)} × {formatIrsRate(line.rate)}{irsLines.length > 1 && ` = ${formatCurrency(line.deduction)}`}
+                      </p>
+                    ))}
                   </div>
                   <span className="font-headline font-black text-base text-[var(--on-surface-variant)]">{formatCurrency(irsDeduction)}</span>
                 </div>
@@ -329,7 +334,7 @@ export default function TaxPage() {
             <div>
               <h2 className="font-headline font-black text-4xl text-[var(--primary)] tracking-tight">Tax Summary</h2>
               <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] mt-2">
-                {periodLabel} · {activeSnapshot ? `${formatTaxRate(activeSnapshot.tax_rate)} SE rate · ${formatIrsRate(activeSnapshot.irs_rate)} IRS rate` : 'No rate snapshot'}
+                {periodLabel} · {activeSnapshot ? `${formatTaxRate(activeSnapshot.tax_rate)} SE rate` : 'No rate snapshot'}{irsRates && ` · ${irsRates} IRS rate`}
               </p>
             </div>
             {!yearsLoading && options.length > 0 && (
@@ -357,7 +362,7 @@ export default function TaxPage() {
             <StatCard
               label="IRS Mileage Deduction"
               value={formatCurrency(irsDeduction)}
-              sub={activeSnapshot ? `${formatMileage(totalMileage)} × ${formatIrsRate(activeSnapshot.irs_rate)}` : undefined}
+              sub={irsDeductionSub}
               height="h-36"
               loading={loading}
             />
@@ -423,9 +428,11 @@ export default function TaxPage() {
                   <div className="flex justify-between items-center">
                     <div>
                       <p className="font-headline font-semibold text-base text-[var(--on-surface-variant)]">IRS Standard Deduction</p>
-                      <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">
-                        {formatMileage(totalMileage)} × {activeSnapshot ? formatIrsRate(activeSnapshot.irs_rate) : '—'}
-                      </p>
+                      {irsLines.map(line => (
+                        <p key={line.rate} className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">
+                          {formatMileage(line.miles)} × {formatIrsRate(line.rate)}{irsLines.length > 1 && ` = ${formatCurrency(line.deduction)}`}
+                        </p>
+                      ))}
                     </div>
                     <span className="font-headline font-black text-xl text-[var(--on-surface-variant)]">{formatCurrency(irsDeduction)}</span>
                   </div>
