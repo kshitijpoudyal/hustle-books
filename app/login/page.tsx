@@ -211,6 +211,7 @@ function LoginForm() {
               <button
                 type="button"
                 onClick={fillDemo}
+                data-count="Filled in demo login"
                 className="w-full py-2 rounded-lg text-sm font-medium transition-opacity hover:opacity-80"
                 style={{ backgroundColor: 'rgba(44,166,164,0.15)', color: 'var(--secondary)' }}
               >
@@ -305,6 +306,7 @@ function LoginForm() {
 
             <button
               type="submit"
+              data-count={mode === 'login' ? 'Pressed sign in' : mode === 'signup' ? 'Pressed create account' : undefined}
               disabled={loading}
               className="w-full mt-2 py-2.5 rounded-lg text-sm font-medium text-[var(--on-primary)] bg-[var(--primary)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity flex items-center justify-center gap-2"
             >
@@ -318,6 +320,7 @@ function LoginForm() {
             <button
               type="button"
               onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}
+              data-count={mode === 'login' ? 'Opened sign-up' : undefined}
               className="text-[var(--secondary)] hover:underline font-medium"
             >
               {mode === 'login' ? 'Sign up' : 'Sign in'}
@@ -328,6 +331,7 @@ function LoginForm() {
             Powered by{' '}
             <a
               href="https://www.kshitijstudio.com"
+              data-count="Opened KshitijStudio link"
               target="_blank"
               rel="noopener noreferrer"
               className="font-medium hover:underline"

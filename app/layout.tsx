@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Public_Sans, Work_Sans } from "next/font/google";
 import "./globals.css";
 import AppShell from "@/components/layout/app-shell";
+import VisitCounter from "@/components/layout/visit-counter";
 import { Toaster } from "@/components/ui/sonner";
 
 const publicSans = Public_Sans({
@@ -60,6 +61,7 @@ export default function RootLayout({
       <body className="min-h-full bg-background text-foreground">
         <AppShell>{children}</AppShell>
         <Toaster />
+        <VisitCounter />
       </body>
     </html>
   );
