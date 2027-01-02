@@ -216,7 +216,7 @@ export default function DashboardPage() {
         </section>
 
         <section className="grid grid-cols-12 gap-8">
-          {topHustle ? (
+          {topHustle && topHustle.income > 0 ? (
             <div className="col-span-7 relative">
               <div
                 className="absolute inset-0 rounded-[32px] -rotate-1 opacity-50"
@@ -229,7 +229,7 @@ export default function DashboardPage() {
                 <div>
                   <div className="flex items-center gap-3 mb-4">
                     <h4 className="text-2xl font-black text-[var(--primary)] tracking-tight">
-                      Hustle Intelligence
+                      Top earner
                     </h4>
                     <span className="font-label text-[10px] uppercase tracking-widest px-3 py-1 rounded-full bg-[var(--surface-container-high)] text-[var(--on-surface-variant)]">
                       {periodLabel}
@@ -237,12 +237,11 @@ export default function DashboardPage() {
                   </div>
                   <p className="text-[var(--on-surface-variant)] leading-relaxed">
                     <span className="text-[var(--secondary)] font-bold">{topHustle.hustle.name}</span>{' '}
-                    is your top earner {period === 'all' ? 'of all time' : periodLabel.toLowerCase()}, generating{' '}
+                    brought in the most {period === 'all' ? 'of all time' : periodLabel.toLowerCase()}:{' '}
                     <span className="font-bold text-[var(--on-surface)]">
                       {topHustle.income.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
-                    </span>{' '}
-                    — {topPct}% of total revenue across{' '}
-                    {hustleStats.length} active hustle{hustleStats.length !== 1 ? 's' : ''}.
+                    </span>
+                    , or {topPct}% of your income.
                   </p>
                 </div>
                 <div className="flex gap-4">
@@ -256,7 +255,7 @@ export default function DashboardPage() {
                     href="/log"
                     className="text-[var(--secondary)] font-bold text-sm flex items-center gap-1 hover:gap-2 transition-all"
                   >
-                    Log Entry →
+                    Log an entry →
                   </Link>
                 </div>
               </div>
@@ -271,16 +270,16 @@ export default function DashboardPage() {
                   <TrendingUp className="w-5 h-5 text-[var(--on-surface-variant)]" strokeWidth={1.5} />
                 </div>
                 <div>
-                  <h2 className="font-headline text-lg font-bold text-[var(--primary)]">No income logged yet</h2>
+                  <h2 className="font-headline text-lg font-bold text-[var(--primary)]">No income {period === 'all' ? 'logged yet' : periodLabel.toLowerCase()}</h2>
                   <p className="font-body text-sm text-[var(--on-surface-variant)] mt-1 leading-relaxed">
-                    Start tracking your hustles to see which one leads your revenue.
+                    Log income to see which hustle earns the most.
                   </p>
                 </div>
                 <Link
                   href="/log"
                   className="font-label text-[10px] uppercase tracking-widest font-bold text-[var(--secondary)] hover:opacity-70 transition-opacity"
                 >
-                  Log your first entry →
+                  Log an entry →
                 </Link>
               </div>
             </div>
@@ -311,6 +310,7 @@ export default function DashboardPage() {
           totalIncome={totalIncome}
           totalExpenses={totalExpenses}
           totalCogs={totalCogs}
+          totalDepreciation={totalDepreciation}
           netProfit={netProfit}
           taxSetAside={taxSetAside}
           taxableIncome={taxableIncome}

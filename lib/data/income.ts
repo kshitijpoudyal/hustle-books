@@ -1,3 +1,4 @@
+import { saveErrorMessage } from '@/lib/utils/errors'
 import { createClient } from '@/lib/supabase/client'
 import type { IncomeEntry } from '@/lib/types'
 
@@ -41,7 +42,7 @@ export interface IncomeInsertPayload {
 export async function insertIncome(payload: IncomeInsertPayload): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('income').insert(payload)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }
 
 export async function updateIncome(
@@ -50,11 +51,11 @@ export async function updateIncome(
 ): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('income').update(payload).eq('id', id)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }
 
 export async function deleteIncome(id: string): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('income').delete().eq('id', id)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }

@@ -21,7 +21,7 @@ export async function createExpense(
   }
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const userId = await getAuthUserId()
-  if (!userId) return { ok: false, error: 'Not authenticated' }
+  if (!userId) return { ok: false, error: "You've been signed out. Sign in again." }
   const error = await insertExpense(userId, data)
   if (error) return { ok: false, error }
   return { ok: true }

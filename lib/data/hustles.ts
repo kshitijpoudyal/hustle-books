@@ -1,3 +1,4 @@
+import { saveErrorMessage } from '@/lib/utils/errors'
 import { createClient } from '@/lib/supabase/client'
 import type { Hustle } from '@/lib/types'
 import type { HustleCategory } from '@/lib/utils/constants'
@@ -17,7 +18,7 @@ export async function insertHustle(
 ): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('hustles').insert({ ...payload, user_id: userId })
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }
 
 export async function updateHustle(
@@ -26,11 +27,11 @@ export async function updateHustle(
 ): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('hustles').update(payload).eq('id', id)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }
 
 export async function deleteHustleById(id: string): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('hustles').delete().eq('id', id)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }

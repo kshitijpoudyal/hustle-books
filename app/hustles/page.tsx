@@ -5,24 +5,25 @@ import Link from 'next/link'
 import { Check, Plus, TrendingUp, X } from 'lucide-react'
 import { useHustles } from '@/lib/hooks/use-hustles'
 import { createClient } from '@/lib/supabase/client'
+import { useProfitSettings } from '@/lib/hooks/use-profit-settings'
+import { summarizeProfit } from '@/lib/utils/calculations'
+import type { ProfitSummary } from '@/lib/utils/calculations'
 import { formatCurrency } from '@/lib/utils/formatters'
 import { HUSTLE_COLORS, HUSTLE_ICONS, HUSTLE_CATEGORIES } from '@/lib/utils/constants'
 import { HustleIcon } from '@/lib/utils/hustle-icons'
 import type { HustleCategory } from '@/lib/utils/constants'
 import { toast } from 'sonner'
-import type { Hustle } from '@/lib/types'
+import type { Hustle, IncomeEntry, ExpenseEntry } from '@/lib/types'
 import { useFeatureFlags } from '@/lib/context/feature-flags-context'
 
 // ── Per-hustle profits ────────────────────────────────────────────────────────
 
-interface HustleProfit {
-  hustle_id: string
-  income: number
-  expenses: number
-}
+type HustleIncomeRow = Pick<IncomeEntry, 'hustle_id' | 'amount' | 'is_taxable' | 'cogs' | 'depreciation_cost_at_log' | 'mileage'>
+type HustleExpenseRow = Pick<ExpenseEntry, 'hustle_id' | 'amount'>
 
-function useAllTimeProfits(hustleIds: string[]): { profits: Record<string, HustleProfit>; loading: boolean } {
-  const [profits, setProfits] = useState<Record<string, HustleProfit>>({})
+function useAllTimeProfits(hustleIds: string[]): { profits: Record<string, ProfitSummary>; loading: boolean } {
+  const { profitSettings, loading: settingsLoading } = useProfitSettings()
+  const [rows, setRows] = useState<{ income: HustleIncomeRow[]; expenses: HustleExpenseRow[] }>({ income: [], expenses: [] })
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -30,24 +31,22 @@ function useAllTimeProfits(hustleIds: string[]): { profits: Record<string, Hustl
     async function load() {
       const supabase = createClient()
       const [incRes, expRes] = await Promise.all([
-        supabase.from('income').select('hustle_id, amount').in('hustle_id', hustleIds),
+        supabase.from('income').select('hustle_id, amount, is_taxable, cogs, depreciation_cost_at_log, mileage').in('hustle_id', hustleIds),
         supabase.from('expenses').select('hustle_id, amount').in('hustle_id', hustleIds),
       ])
-      const map: Record<string, HustleProfit> = {}
-      for (const id of hustleIds) map[id] = { hustle_id: id, income: 0, expenses: 0 }
-      for (const row of incRes.data ?? []) {
-        if (row.hustle_id && map[row.hustle_id]) map[row.hustle_id].income += Number(row.amount)
-      }
-      for (const row of expRes.data ?? []) {
-        if (row.hustle_id && map[row.hustle_id]) map[row.hustle_id].expenses += Number(row.amount)
-      }
-      setProfits(map)
+      setRows({ income: (incRes.data ?? []) as HustleIncomeRow[], expenses: (expRes.data ?? []) as HustleExpenseRow[] })
       setLoading(false)
     }
     load()
   }, [hustleIds.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { profits, loading }
+  const profits = useMemo(() => Object.fromEntries(hustleIds.map(id => [id, summarizeProfit(
+    rows.income.filter(r => r.hustle_id === id),
+    rows.expenses.filter(r => r.hustle_id === id),
+    profitSettings
+  )])), [hustleIds, rows, profitSettings])
+
+  return { profits, loading: loading || settingsLoading }
 }
 
 // ── Category select ───────────────────────────────────────────────────────────
@@ -94,7 +93,7 @@ function HustleForm({ onSubmit, onCancel, submitting }: HustleFormProps) {
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
         <label className="font-label text-[10px] font-bold tracking-widest text-[var(--on-surface-variant)] uppercase mb-2 block">
-          Hustle Identity
+          Name
         </label>
         <input
           type="text"
@@ -117,7 +116,7 @@ function HustleForm({ onSubmit, onCancel, submitting }: HustleFormProps) {
 
       <div>
         <label className="font-label text-[10px] font-bold tracking-widest text-[var(--on-surface-variant)] uppercase mb-3 block">
-          Color Signature
+          Color
         </label>
         <div className="flex gap-3 flex-wrap">
           {HUSTLE_COLORS.map(c => (
@@ -139,7 +138,7 @@ function HustleForm({ onSubmit, onCancel, submitting }: HustleFormProps) {
 
       <div>
         <label className="font-label text-[10px] font-bold tracking-widest text-[var(--on-surface-variant)] uppercase mb-3 block">
-          Asset Icon
+          Icon
         </label>
         <div className="grid grid-cols-6 gap-2">
           {HUSTLE_ICONS.map(ic => (
@@ -204,7 +203,7 @@ function MobileHustleCard({ hustle, income }: { hustle: Hustle; income: number }
         </span>
       </div>
       <h3 className="text-2xl font-bold text-[var(--primary)] mb-1 truncate">{hustle.name}</h3>
-      <p className="font-label text-xs text-[var(--on-surface-variant)] uppercase tracking-widest">Total Revenue</p>
+      <p className="font-label text-xs text-[var(--on-surface-variant)] uppercase tracking-widest">Total income</p>
       <p className="text-3xl font-black text-[var(--primary)] mt-2">{formatCurrency(income, 'USD', true)}</p>
     </Link>
   )
@@ -241,10 +240,10 @@ function DesktopHustleCard({ hustle, income }: { hustle: Hustle; income: number 
         </div>
         <h3 className="text-xl font-extrabold text-[var(--primary)] mb-1 truncate">{hustle.name}</h3>
         <p className="text-[var(--on-surface-variant)] text-sm mb-6 font-label uppercase tracking-widest truncate">
-          {hustle.category ? (HUSTLE_CATEGORIES.find(c => c.value === hustle.category)?.label ?? hustle.icon) : hustle.icon}
+          {hustle.category ? (HUSTLE_CATEGORIES.find(c => c.value === hustle.category)?.label ?? 'No category') : 'No category'}
         </p>
         <div className="mt-auto">
-          <span className="font-label text-[10px] uppercase text-[var(--on-surface-variant)]">Total Earned</span>
+          <span className="font-label text-[10px] uppercase text-[var(--on-surface-variant)]">Total income</span>
           <div className="text-2xl font-black text-[var(--primary)]">{formatCurrency(income, 'USD', true)}</div>
         </div>
       </div>
@@ -467,7 +466,7 @@ export default function HustlesPage() {
                     <Plus className="w-7 h-7 text-[var(--primary)]" strokeWidth={1.5} />
                   </div>
                   <p className="font-label text-sm font-bold tracking-widest text-[var(--primary)] uppercase">Add New Hustle</p>
-                  <p className="text-[var(--on-surface-variant)] text-sm mt-2 font-medium">Expand your empire</p>
+                  <p className="text-[var(--on-surface-variant)] text-sm mt-2 font-medium">Track another way you earn</p>
                 </button>
               </div>
             </div>
@@ -486,7 +485,7 @@ export default function HustlesPage() {
                 <div className="col-span-8 p-8 bg-[var(--surface-container-low)] squircle flex justify-between items-end">
                   <div className="flex flex-col gap-4">
                     <span className="font-label text-xs uppercase tracking-widest text-[var(--on-secondary-container)]">
-                      Total Portfolio Value
+                      Total income
                     </span>
                     <div className="flex items-baseline gap-3">
                       <span className="text-5xl font-black text-[var(--primary)] tracking-tighter">
@@ -530,10 +529,10 @@ export default function HustlesPage() {
                   style={{ backgroundColor: 'var(--primary-container)' }}
                 >
                   <div className="relative z-10">
-                    <span className="font-label text-xs uppercase tracking-widest text-white/60">High Performance</span>
-                    <h3 className="text-2xl font-bold mt-2 text-white truncate">{topHustle?.name ?? '—'}</h3>
+                    <span className="font-label text-xs uppercase tracking-widest text-white/60">Top earner</span>
+                    <h3 className="text-2xl font-bold mt-2 text-white truncate">{topIncome > 0 ? topHustle?.name : 'No income yet'}</h3>
                     <p className="text-[var(--on-primary-container)] text-sm mt-1">
-                      Driving {topPct}% of total revenue
+                      {topPct}% of your income
                     </p>
                   </div>
                   <div className="absolute -right-4 -bottom-4 opacity-10 text-white">
@@ -596,7 +595,7 @@ export default function HustlesPage() {
                   <div className="text-center">
                     <h3 className="text-lg font-bold text-[var(--primary)]">Add New Hustle</h3>
                     <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] mt-1">
-                      Scale your income
+                      Track another way you earn
                     </p>
                   </div>
                 </button>
@@ -645,10 +644,10 @@ export default function HustlesPage() {
               {selectedIds.map(id => {
                 const hustle = hustles.find(h => h.id === id)
                 if (!hustle) return null
-                const p = profits[id] ?? { income: 0, expenses: 0 }
-                const income = p.income
-                const expenses = p.expenses
-                const profit = income - expenses
+                const p = profits[id]
+                const income = p?.income ?? 0
+                const expenses = (p?.expenses ?? 0) + (p?.cogs ?? 0)
+                const profit = p?.netProfit ?? 0
                 const costRatio = income > 0 ? Math.round((expenses / income) * 100) : null
 
                 return (
@@ -682,7 +681,7 @@ export default function HustlesPage() {
                       {/* Expenses */}
                       <div>
                         <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] mb-0.5">
-                          Expenses
+                          Expenses + goods
                         </p>
                         <p className="font-label font-bold text-sm" style={{ color: 'var(--expense)' }}>
                           {formatCurrency(expenses)}

@@ -1,3 +1,4 @@
+import { saveErrorMessage } from '@/lib/utils/errors'
 import { createClient } from '@/lib/supabase/client'
 import type { RateSnapshot } from '@/lib/types'
 
@@ -33,7 +34,7 @@ export async function insertRateSnapshot(
 ): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('rate_snapshots').insert({ ...payload, user_id: userId })
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }
 
 export async function updateRateSnapshot(
@@ -42,11 +43,11 @@ export async function updateRateSnapshot(
 ): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('rate_snapshots').update(payload).eq('id', id)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }
 
 export async function deleteRateSnapshot(id: string): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('rate_snapshots').delete().eq('id', id)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }

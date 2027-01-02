@@ -18,6 +18,7 @@ interface AllRangeChartProps {
   loading: boolean
   tall?: boolean
   theme?: 'light' | 'dark'
+  emptyText?: string
 }
 
 const LIGHT = {
@@ -87,7 +88,7 @@ function ActiveDot({ cx, cy, fill }: any) {
   )
 }
 
-export default function AllRangeChart({ data, loading, tall, theme = 'light' }: AllRangeChartProps) {
+export default function AllRangeChart({ data, loading, tall, theme = 'light', emptyText = 'No entries yet' }: AllRangeChartProps) {
   const colors = theme === 'dark' ? DARK : LIGHT
   const isEmpty = !loading && data.every(b => b.income === 0 && b.expenses === 0)
   const chartHeight = tall ? '100%' : 168
@@ -112,7 +113,7 @@ export default function AllRangeChart({ data, loading, tall, theme = 'light' }: 
           className="font-label text-[10px] uppercase tracking-widest opacity-40"
           style={{ color: theme === 'dark' ? '#fff' : 'var(--on-surface-variant)' }}
         >
-          No entries yet
+          {emptyText}
         </p>
       </div>
     )

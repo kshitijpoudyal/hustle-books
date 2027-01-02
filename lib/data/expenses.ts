@@ -1,3 +1,4 @@
+import { saveErrorMessage } from '@/lib/utils/errors'
 import { createClient } from '@/lib/supabase/client'
 import type { ExpenseEntry } from '@/lib/types'
 
@@ -48,7 +49,7 @@ export async function insertExpense(
     date: payload.date,
     receipt_image_url: payload.receipt_image_url ?? null,
   })
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }
 
 export async function updateExpense(
@@ -57,11 +58,11 @@ export async function updateExpense(
 ): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('expenses').update(payload).eq('id', id)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }
 
 export async function deleteExpense(id: string): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('expenses').delete().eq('id', id)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }

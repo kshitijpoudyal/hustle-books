@@ -67,14 +67,15 @@ export const DEFAULT_RATE_SNAPSHOT = {
   label: 'Initial rates',
   gas_price: 3.5,
   mpg: 25.0,
-  irs_rate: 72.5,
+  irs_rate: 0.725,
   tax_rate: 25.0,
   depreciation_per_mile: 0.35,
   is_locked: false,
   notes: 'Default rates — update in Settings. Set your depreciation rate too!',
 }
 
-export const IRS_MILEAGE_RATE_DEFAULT = 72.5
+/** Used when the user has no rates saved */
+export const DEFAULT_TAX_RATE = 25
 
 // Published IRS business mileage rates in $/mile, oldest first. Each rate applies from its
 // date until the next one starts. The IRS can change the rate mid-year (2022 and 2026).

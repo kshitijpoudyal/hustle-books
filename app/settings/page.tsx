@@ -3,14 +3,14 @@
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { AlertTriangle, LogOut, TrendingDown, ChevronRight, Download, CheckCircle, Smartphone } from 'lucide-react'
+import { AlertTriangle, LogOut, ChevronRight, Download, CheckCircle, Smartphone } from 'lucide-react'
 import { toast } from 'sonner'
 import { useProfile } from '@/lib/hooks/use-profile'
 import { useRates } from '@/lib/hooks/use-rates'
 import { useUserSettings } from '@/lib/context/user-settings-context'
 import { useFeatureFlags } from '@/lib/context/feature-flags-context'
 import { usePWAInstall } from '@/lib/hooks/use-pwa-install'
-import { calcDepreciationPerMile } from '@/lib/utils/calculations'
+import DepreciationCalculator from '@/components/calculator/depreciation-calculator'
 import {
   formatGasPrice,
   formatMpg,
@@ -56,14 +56,6 @@ export default function SettingsPage() {
   const [savingName, setSavingName] = useState(false)
   const [savingVehicle, setSavingVehicle] = useState(false)
   const [savingAll, setSavingAll] = useState(false)
-
-  // Depreciation calculator
-  const [purchasePrice, setPurchasePrice] = useState('')
-  const [salvageValue, setSalvageValue] = useState('')
-  const [expectedMiles, setExpectedMiles] = useState('')
-  // Slider versions (desktop)
-  const [sliderPurchase, setSliderPurchase] = useState(42500)
-  const [sliderMiles, setSliderMiles] = useState(150000)
 
   const loading = profileLoading || ratesLoading
 
@@ -138,20 +130,6 @@ export default function SettingsPage() {
     if (nameOk && vehicleOk) toast.success('Settings saved')
   }
 
-  // Depreciation calculator
-  const deprResult = calcDepreciationPerMile(
-    parseFloat(purchasePrice) || 0,
-    parseFloat(salvageValue) || 0,
-    parseFloat(expectedMiles) || 0,
-  )
-  const deprHasInput = parseFloat(purchasePrice) > 0 && parseFloat(expectedMiles) > 0
-
-  const sliderDeprResult = calcDepreciationPerMile(sliderPurchase, 4000, sliderMiles)
-
-  function handleUseDeprRate() {
-    router.push(`/rates?depr=${deprResult.toFixed(3)}`)
-  }
-
   if (loading) {
     return (
       <div className="min-h-screen bg-[var(--surface)] pb-32">
@@ -178,11 +156,11 @@ export default function SettingsPage() {
           <section className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
             <div className="md:col-span-4">
               <h2 className="font-headline font-extrabold text-3xl tracking-tight text-[var(--primary)]">Profile</h2>
-              <p className="text-[var(--on-surface-variant)] mt-2 font-body text-sm">Update your identity and contact details.</p>
+              <p className="text-[var(--on-surface-variant)] mt-2 font-body text-sm">Your name and sign-in email.</p>
             </div>
             <div className="md:col-span-8 bg-[var(--surface-container-low)] rounded-[1rem] p-8 space-y-6">
               <div className="space-y-2">
-                <label className={labelCls}>Full Name</label>
+                <label className={labelCls}>Name</label>
                 <input
                   type="text"
                   value={fullName}
@@ -193,7 +171,7 @@ export default function SettingsPage() {
                 />
               </div>
               <div className="space-y-2">
-                <label className={labelCls}>Email Address</label>
+                <label className={labelCls}>Email</label>
                 <input
                   type="email"
                   value={email ?? ''}
@@ -216,7 +194,7 @@ export default function SettingsPage() {
           <section className="grid grid-cols-1 md:grid-cols-12 gap-8">
             <div className="md:col-span-4">
               <h2 className="font-headline font-extrabold text-3xl tracking-tight text-[var(--primary)]">Current Rates</h2>
-              <p className="text-[var(--on-surface-variant)] mt-2 font-body text-sm">Locked rates for tax and expense calculations.</p>
+              <p className="text-[var(--on-surface-variant)] mt-2 font-body text-sm">Used for trip costs and tax estimates.</p>
             </div>
             <div className="md:col-span-8">
               {activeSnapshot ? (
@@ -257,7 +235,7 @@ export default function SettingsPage() {
                     style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}
                   >
                     <div>
-                      <span className="font-label uppercase tracking-widest text-[10px] text-white/60 block">Tax Liability</span>
+                      <span className="font-label uppercase tracking-widest text-[10px] text-white/60 block">Tax set-aside</span>
                       <span className="text-4xl font-black">{formatTaxRate(activeSnapshot.tax_rate)}</span>
                     </div>
                     <button
@@ -275,7 +253,7 @@ export default function SettingsPage() {
                   className="text-white rounded-[2rem] p-8"
                   style={{ backgroundColor: 'var(--primary)' }}
                 >
-                  <p className="text-white/60 mb-4 font-label text-[10px] uppercase tracking-widest">No rates configured</p>
+                  <p className="text-white/60 mb-4 font-label text-[10px] uppercase tracking-widest">No rates set</p>
                   <button
                     onClick={() => router.push('/rates')}
                     className="px-5 py-2.5 rounded-full text-[var(--primary)] font-semibold bg-white text-sm hover:opacity-90"
@@ -291,7 +269,7 @@ export default function SettingsPage() {
           <section className="grid grid-cols-1 md:grid-cols-12 gap-8">
             <div className="md:col-span-4">
               <h2 className="font-headline font-extrabold text-3xl tracking-tight text-[var(--primary)]">Vehicle Info</h2>
-              <p className="text-[var(--on-surface-variant)] mt-2 font-body text-sm">Technical data of your primary asset.</p>
+              <p className="text-[var(--on-surface-variant)] mt-2 font-body text-sm">The vehicle you use for work.</p>
             </div>
             <div className="md:col-span-8 bg-[var(--surface-container-low)] rounded-[1rem] p-8 space-y-6">
               <div className="grid grid-cols-2 gap-4">
@@ -334,6 +312,17 @@ export default function SettingsPage() {
               >
                 {savingVehicle ? 'Saving…' : 'Save Vehicle Info'}
               </button>
+            </div>
+          </section>
+
+          {/* Depreciation calculator */}
+          <section className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+            <div className="md:col-span-4">
+              <h2 className="font-headline font-extrabold text-3xl tracking-tight text-[var(--primary)]">Depreciation Calculator</h2>
+              <p className="text-[var(--on-surface-variant)] mt-2 font-body text-sm">Work out how much value your vehicle loses per mile.</p>
+            </div>
+            <div className="md:col-span-8 bg-[var(--surface-container-low)] rounded-[1rem] p-8">
+              <DepreciationCalculator vehicle={profile?.settings?.vehicle} idPrefix="depr-m" />
             </div>
           </section>
 
@@ -394,7 +383,7 @@ export default function SettingsPage() {
           <section className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
             <div className="md:col-span-4">
               <h2 className="font-headline font-extrabold text-3xl tracking-tight text-[var(--primary)]">Tools</h2>
-              <p className="text-[var(--on-surface-variant)] mt-2 font-body text-sm">Quick access tools and widgets.</p>
+              <p className="text-[var(--on-surface-variant)] mt-2 font-body text-sm">Extras you can turn on or off.</p>
             </div>
             <div className="md:col-span-8 bg-[var(--surface-container-low)] rounded-[1rem] p-8">
               <button
@@ -450,7 +439,7 @@ export default function SettingsPage() {
                   </div>
                   <div>
                     <p className="font-headline font-bold text-[var(--primary)]">App Installed</p>
-                    <p className="font-body text-xs text-[var(--on-surface-variant)] mt-0.5">HustleBooks is running as a native app.</p>
+                    <p className="font-body text-xs text-[var(--on-surface-variant)] mt-0.5">HustleBooks is on your home screen.</p>
                   </div>
                 </div>
               ) : canInstall ? (
@@ -461,7 +450,7 @@ export default function SettingsPage() {
                     </div>
                     <div>
                       <p className="font-headline font-bold text-[var(--primary)]">Install HustleBooks</p>
-                      <p className="font-body text-xs text-[var(--on-surface-variant)] mt-0.5">Works offline and launches like a native app.</p>
+                      <p className="font-body text-xs text-[var(--on-surface-variant)] mt-0.5">Opens like an app from your home screen.</p>
                     </div>
                   </div>
                   <button
@@ -481,7 +470,7 @@ export default function SettingsPage() {
                     <Smartphone className="w-6 h-6 text-[var(--on-surface-variant)]" strokeWidth={1.5} />
                   </div>
                   <div>
-                    <p className="font-headline font-bold text-[var(--primary)]">Installation Declined</p>
+                    <p className="font-headline font-bold text-[var(--primary)]">Not installed</p>
                     <p className="font-body text-xs text-[var(--on-surface-variant)] mt-0.5">Reload the page to try again.</p>
                   </div>
                 </div>
@@ -530,7 +519,7 @@ export default function SettingsPage() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8 flex-1 w-full">
                   <div className="space-y-2">
-                    <label className={labelCls}>Full Legal Name</label>
+                    <label className={labelCls}>Name</label>
                     <input
                       type="text"
                       value={fullName}
@@ -540,7 +529,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className={labelCls}>Communication Node (Email)</label>
+                    <label className={labelCls}>Email</label>
                     <input
                       type="email"
                       value={email ?? ''}
@@ -560,10 +549,6 @@ export default function SettingsPage() {
                   className="text-white squircle p-8 shadow-2xl"
                   style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
                 >
-                  <div className="flex justify-between items-start mb-10">
-                    <span className="font-label text-[10px] uppercase tracking-widest opacity-60">Global Variable Card</span>
-                    <TrendingDown className="w-5 h-5 text-[var(--secondary-container)]" strokeWidth={1.5} />
-                  </div>
                   <div className="space-y-6">
                     {[
                       { label: 'Gas Price', value: formatGasPrice(activeSnapshot.gas_price) },
@@ -591,7 +576,7 @@ export default function SettingsPage() {
                     style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}
                   >
                     <div>
-                      <span className="font-label uppercase tracking-widest text-[10px] text-white/60 block">Tax Liability</span>
+                      <span className="font-label uppercase tracking-widest text-[10px] text-white/60 block">Tax set-aside</span>
                       <span className="text-3xl font-black">{formatTaxRate(activeSnapshot.tax_rate)}</span>
                     </div>
                     <button
@@ -608,7 +593,7 @@ export default function SettingsPage() {
                   className="squircle p-8 text-white"
                   style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
                 >
-                  <p className="text-white/60 font-label text-[10px] uppercase tracking-widest mb-4">No rates configured</p>
+                  <p className="text-white/60 font-label text-[10px] uppercase tracking-widest mb-4">No rates set</p>
                   <button
                     onClick={() => router.push('/rates')}
                     className="px-5 py-2.5 rounded-full bg-white text-[var(--primary)] font-semibold text-sm"
@@ -625,11 +610,11 @@ export default function SettingsPage() {
               <div className="bg-[var(--surface-container-low)] squircle p-8 h-[calc(100%-4rem)] flex flex-col justify-between">
                 <div className="grid grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <label className={labelCls}>Manufacturer</label>
+                    <label className={labelCls}>Make &amp; Model</label>
                     <input
                       type="text"
-                      placeholder="Toyota"
-                      value={vehicleMakeModel.split(' ')[0] ?? vehicleMakeModel}
+                      placeholder="Toyota Prius"
+                      value={vehicleMakeModel}
                       onChange={e => setVehicleMakeModel(e.target.value)}
                       className={squircleInput}
                     />
@@ -645,7 +630,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div className="col-span-2 space-y-2">
-                    <label className={labelCls}>Archival Mileage (Odometer)</label>
+                    <label className={labelCls}>Current odometer</label>
                     <div className="relative">
                       <input
                         type="number"
@@ -682,6 +667,15 @@ export default function SettingsPage() {
             </section>
           </div>
 
+          {/* Depreciation calculator */}
+          <section className="mt-8">
+            <h2 className="font-headline font-extrabold text-3xl tracking-tight text-[var(--primary)] mb-4">Depreciation Calculator</h2>
+            <div className="bg-[var(--surface-container-low)] squircle p-8">
+              <p className="font-body text-sm text-[var(--on-surface-variant)] mb-6">Work out how much value your vehicle loses per mile.</p>
+              <DepreciationCalculator vehicle={profile?.settings?.vehicle} idPrefix="depr-d" />
+            </div>
+          </section>
+
           {/* Profit Calculation */}
           <section className="col-span-12 mt-8">
             <h2 className="font-headline font-extrabold text-3xl tracking-tight text-[var(--primary)] mb-4">Profit</h2>
@@ -689,7 +683,7 @@ export default function SettingsPage() {
               <div>
                 <p className="font-headline font-bold text-[var(--primary)]">Include depreciation in net profit</p>
                 <p className="font-body text-sm text-[var(--on-surface-variant)] mt-1">
-                  When on, vehicle depreciation is subtracted from your profit figure across the dashboard and hustle pages.
+                  When on, vehicle depreciation is subtracted from your profit everywhere it&apos;s shown.
                 </p>
               </div>
               <button
@@ -708,7 +702,7 @@ export default function SettingsPage() {
               <div>
                 <p className="font-headline font-bold text-[var(--primary)]">Include tax reserve in net profit</p>
                 <p className="font-body text-sm text-[var(--on-surface-variant)] mt-1">
-                  When on, estimated tax set-aside is subtracted from your profit figure across the dashboard and hustle pages.
+                  When on, estimated tax set-aside is subtracted from your profit everywhere it&apos;s shown.
                 </p>
               </div>
               <button

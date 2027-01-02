@@ -31,7 +31,7 @@ function getMeta(inc: Inc | null, variant: TransactionRowVariant): string {
     const depr = inc.depreciation_cost_at_log ?? 0
     const net = Number(inc.amount) - fuel - depr
     let m = formatMileage(inc.mileage)
-    if (depr > 0) m += ` · ${formatCurrency(depr)} depr.`
+    if (depr > 0) m += ` · ${formatCurrency(depr)} depreciation`
     m += ` · ~${formatCurrency(net)} net`
     return m
   }

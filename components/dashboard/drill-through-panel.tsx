@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { X } from 'lucide-react'
+import { useUserSettings } from '@/lib/context/user-settings-context'
 import { formatCurrency, formatTaxRate } from '@/lib/utils/formatters'
 
 export type DrillKey = 'net-profit' | 'income' | 'expenses' | 'taxes' | 'cogs'
@@ -20,6 +21,7 @@ interface DrillThroughPanelProps {
   totalIncome: number
   totalExpenses: number
   totalCogs: number
+  totalDepreciation: number
   netProfit: number
   taxSetAside: number
   taxableIncome: number
@@ -111,19 +113,24 @@ function NetProfitContent({
   totalIncome,
   totalExpenses,
   totalCogs,
+  totalDepreciation,
   taxSetAside,
   netProfit,
 }: Pick<
   DrillThroughPanelProps,
-  'totalIncome' | 'totalExpenses' | 'totalCogs' | 'taxSetAside' | 'netProfit'
+  'totalIncome' | 'totalExpenses' | 'totalCogs' | 'totalDepreciation' | 'taxSetAside' | 'netProfit'
 >) {
+  const { includeTaxInProfit, includeDeprInProfit } = useUserSettings()
   const rows: Array<{ label: string; value: number; sign: '+' | '−'; muted?: boolean }> = [
     { label: 'Income', value: totalIncome, sign: '+' },
     { label: 'Expenses', value: totalExpenses, sign: '−' },
     ...(totalCogs > 0
-      ? [{ label: 'COGS', value: totalCogs, sign: '−' as const }]
+      ? [{ label: 'Cost of goods', value: totalCogs, sign: '−' as const }]
       : []),
-    { label: 'Tax Set-Aside', value: taxSetAside, sign: '−' },
+    ...(includeTaxInProfit ? [{ label: 'Tax set-aside', value: taxSetAside, sign: '−' as const }] : []),
+    ...(includeDeprInProfit && totalDepreciation > 0
+      ? [{ label: 'Depreciation', value: totalDepreciation, sign: '−' as const }]
+      : []),
   ]
 
   return (
@@ -211,7 +218,7 @@ function TaxContent({
           className="font-label text-[10px] uppercase tracking-widest"
           style={{ color: 'var(--on-surface-variant)' }}
         >
-          SE Tax Rate
+          Tax set-aside rate
         </span>
         <span className="font-headline font-bold text-sm" style={{ color: 'var(--on-surface)' }}>
           {formatTaxRate(taxRate)}
@@ -250,7 +257,7 @@ function CogsContent({ totalCogs }: { totalCogs: number }) {
           className="font-label text-[10px] uppercase tracking-widest"
           style={{ color: 'var(--on-surface-variant)' }}
         >
-          Total COGS
+          Total cost of goods
         </span>
         <span
           className="font-headline font-black text-2xl"
@@ -327,6 +334,7 @@ export default function DrillThroughPanel({
   totalIncome,
   totalExpenses,
   totalCogs,
+  totalDepreciation,
   netProfit,
   taxSetAside,
   taxableIncome,
@@ -371,6 +379,7 @@ export default function DrillThroughPanel({
             totalIncome={totalIncome}
             totalExpenses={totalExpenses}
             totalCogs={totalCogs}
+            totalDepreciation={totalDepreciation}
             taxSetAside={taxSetAside}
             netProfit={netProfit}
           />

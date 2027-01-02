@@ -1,3 +1,4 @@
+import { saveErrorMessage } from '@/lib/utils/errors'
 import { createClient } from '@/lib/supabase/client'
 import type { Goal } from '@/lib/types'
 
@@ -43,7 +44,7 @@ export async function insertGoal(
     timeframe_start: payload.timeframe_start ?? null,
     timeframe_end: payload.timeframe_end ?? null,
   })
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }
 
 export async function updateGoal(
@@ -62,11 +63,11 @@ export async function updateGoal(
     .from('goals')
     .update({ ...payload, updated_at: new Date().toISOString() })
     .eq('id', id)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }
 
 export async function deleteGoal(id: string): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('goals').delete().eq('id', id)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }

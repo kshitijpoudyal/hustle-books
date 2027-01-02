@@ -34,17 +34,18 @@ export default function StatCards({
     {
       key: 'net-profit',
       label: 'Net Profit',
-      value: formatCurrency(Math.abs(netProfit)),
+      value: formatCurrency(netProfit),
+      valueColor: profitPositive ? undefined : 'var(--expense)',
       icon: TrendingUp,
       badge: {
-        text: profitPositive ? periodLabel : 'LOSS',
+        text: profitPositive ? periodLabel : 'Loss',
         className: profitPositive
           ? 'bg-[var(--secondary-container)] text-[var(--on-secondary-container)]'
           : 'bg-[var(--error-container)] text-[var(--error)]',
       },
       trendIcon: profitPositive ? TrendingUp : TrendingDown,
       trendColor: profitPositive ? 'var(--secondary)' : 'var(--expense)',
-      trendText: profitPositive ? periodLabel : 'LOSS',
+      trendText: periodLabel,
       wide: true,
       height: 'h-44',
     },
@@ -78,7 +79,7 @@ export default function StatCards({
       badge: { text: periodLabel, className: 'bg-[var(--error-container)] text-[var(--error)]' },
       trendIcon: ShoppingBag,
       trendColor: 'var(--expense)',
-      trendText: 'COGS',
+      trendText: periodLabel,
       height: 'h-44',
     }] : []),
     {
@@ -89,7 +90,7 @@ export default function StatCards({
       badge: { text: periodLabel, className: 'bg-[var(--tertiary-fixed)] text-[var(--tertiary-container)]' },
       trendIcon: Clock,
       trendColor: 'var(--on-surface-variant)',
-      trendText: 'Set Aside',
+      trendText: 'Before deductions',
       height: 'h-44',
       href: '/tax',
     },
