@@ -141,7 +141,7 @@ export default function StatCard({
   const colSpan = wide ? 'col-span-2 lg:col-span-1' : ''
 
   const cardClass = twMerge(
-    'bg-[var(--surface-container-low)] squircle p-5 lg:p-6 flex flex-col justify-between hover:shadow-xl transition-all group',
+    'bg-[var(--surface-container-low)] squircle p-5 lg:p-6 flex flex-col justify-between hover:shadow-xl transition-all group animate-in fade-in duration-300',
     (href || onClick) && 'active:scale-[0.98] cursor-pointer',
     mobileSize,
     desktopSize,
@@ -160,7 +160,7 @@ export default function StatCard({
             <Icon className="w-4 h-4 lg:w-5 lg:h-5 text-[var(--primary)]" strokeWidth={1.5} />
           </div>
           {badge && (
-            <span className={`font-label text-[10px] uppercase tracking-widest px-2 py-1 lg:px-3 rounded-full ${badge.className}`}>
+            <span className={`font-label text-[11px] uppercase tracking-wider px-2 py-1 lg:px-3 rounded-full ${badge.className}`}>
               {badge.text}
             </span>
           )}
@@ -169,7 +169,7 @@ export default function StatCard({
 
       {/* ── Label (only when no icon) ──────────────────────────────────────── */}
       {!Icon && (
-        <span className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)]">
+        <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
           {label}
         </span>
       )}
@@ -192,7 +192,7 @@ export default function StatCard({
 
         {/* Sub-description */}
         {sub && (
-          <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-1">
+          <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-1">
             {sub}
           </p>
         )}
@@ -201,14 +201,14 @@ export default function StatCard({
         {TrendIcon && trendText && (
           <div className="flex items-center gap-1 mt-1" style={{ color: trendColor }}>
             <TrendIcon className="w-3.5 h-3.5 lg:w-4 lg:h-4" strokeWidth={2} />
-            <span className="font-label text-[10px] font-bold">{trendText}</span>
+            <span className="font-label text-[11px] font-bold">{trendText}</span>
           </div>
         )}
 
         {/* Link cue */}
         {href && (
-          <p className="font-label text-[10px] uppercase tracking-widest font-bold mt-3" style={{ color: 'var(--secondary)' }}>
-            View Full Report →
+          <p className="font-label text-[11px] uppercase tracking-wider font-bold mt-3" style={{ color: 'var(--secondary)' }}>
+            Full report →
           </p>
         )}
       </div>

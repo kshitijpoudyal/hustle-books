@@ -6,7 +6,7 @@ import { calcDepreciationPerMile } from '@/lib/utils/calculations'
 import { formatDepreciationRate } from '@/lib/utils/formatters'
 import type { Profile } from '@/lib/types'
 
-const labelCls = 'font-label text-[10px] text-[var(--on-surface-variant)] uppercase tracking-widest block mb-2'
+const labelCls = 'font-label text-[11px] text-[var(--on-surface-variant)] uppercase tracking-wider block mb-2'
 const inputCls = 'w-full bg-[var(--surface-container-highest)] border-none rounded-full px-6 py-4 text-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-container)] focus:outline-none'
 
 const str = (n: number | null | undefined) => n?.toString() ?? ''

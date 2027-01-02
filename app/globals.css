@@ -241,12 +241,32 @@
   }
 }
 
+/* Press feedback. Lists every property buttons animate, so it also covers ones that only set transition-colors. */
+button, a {
+  transition-property: color, background-color, opacity, box-shadow, transform, scale, translate;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+button:active:not(:disabled) {
+  scale: 0.97;
+}
+
+/* iOS zooms in on focused fields smaller than 16px. */
+@media (max-width: 1023px) {
+  input.text-sm, textarea.text-sm, select.text-sm {
+    font-size: 1rem;
+  }
+}
+
 /* Reduced motion: keep feedback, drop travel. Opacity/color fades still run. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
+  }
+  button:active:not(:disabled) {
+    scale: 1;
   }
 }
 

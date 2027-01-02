@@ -92,7 +92,7 @@ function CustomDropdown({ value, options, onChange, defaultValue = '', fullWidth
     <div className={`relative ${fullWidth ? 'w-full' : ''}`}>
       <button
         onClick={() => setOpen(prev => !prev)}
-        className={`flex items-center gap-2 px-4 py-2 rounded-full font-label text-[10px] uppercase tracking-widest transition-all ${
+        className={`flex items-center gap-2 px-4 min-h-11 rounded-full font-label text-[11px] uppercase tracking-wider transition-all ${
           fullWidth ? 'w-full justify-between' : ''
         } ${
           isActive
@@ -111,7 +111,7 @@ function CustomDropdown({ value, options, onChange, defaultValue = '', fullWidth
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div
-            className={`absolute top-[calc(100%+8px)] z-50 py-2 min-w-[160px] ${fullWidth ? 'w-full left-0' : alignRight ? 'right-0' : 'left-0'}`}
+            className={`absolute top-[calc(100%+8px)] z-50 py-2 min-w-[160px] animate-in fade-in zoom-in-95 duration-150 ${fullWidth ? 'w-full left-0' : alignRight ? 'right-0' : 'left-0'}`}
             style={{
               backgroundColor: 'var(--surface-container-lowest)',
               borderRadius: '1.25rem',
@@ -125,7 +125,7 @@ function CustomDropdown({ value, options, onChange, defaultValue = '', fullWidth
                 className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-[var(--surface-container-low)] transition-colors first:rounded-t-[1.25rem] last:rounded-b-[1.25rem]"
               >
                 <span
-                  className="font-label text-[10px] uppercase tracking-widest"
+                  className="font-label text-[11px] uppercase tracking-wider"
                   style={{ color: opt.value === value ? 'var(--primary)' : 'var(--on-surface-variant)' }}
                 >
                   {opt.label}
@@ -319,10 +319,12 @@ export default function HistoryPage() {
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   placeholder="Search transactions…"
-                  className="w-full pl-12 pr-4 py-3.5 rounded-full bg-[var(--surface-container-high)] font-body text-sm text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)] placeholder:opacity-40 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
+                  className="w-full pl-12 pr-4 py-3.5 rounded-full bg-[var(--surface-container-high)] font-body text-sm text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
                 />
               </div>
               <button
+                aria-label="Filters"
+                aria-expanded={showFilters}
                 onClick={() => setShowFilters(v => !v)}
                 className="relative w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 transition-colors"
                 style={{
@@ -348,7 +350,7 @@ export default function HistoryPage() {
               >
                 {/* Type segmented control */}
                 <div>
-                  <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mb-2">
+                  <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-2">
                     Type
                   </p>
                   <div className="flex gap-1.5 p-1 bg-[var(--surface-container)] rounded-full">
@@ -356,10 +358,10 @@ export default function HistoryPage() {
                       <button
                         key={t}
                         onClick={() => handleTabChange(t)}
-                        className={`flex-1 py-2 rounded-full font-label text-[10px] uppercase tracking-[0.08rem] transition-colors ${
+                        className={`flex-1 min-h-11 rounded-full font-label text-[11px] uppercase tracking-wider transition-colors ${
                           tab === t
                             ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
-                            : 'text-[var(--on-surface-variant)] opacity-60'
+                            : 'text-[var(--on-surface-variant)] '
                         }`}
                       >
                         {t === 'all' ? 'All' : t === 'income' ? 'Income' : 'Expenses'}
@@ -370,7 +372,7 @@ export default function HistoryPage() {
 
                 {/* Date range chips */}
                 <div>
-                  <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mb-2">
+                  <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-2">
                     Date Range
                   </p>
                   <div className="flex gap-2 flex-wrap">
@@ -378,7 +380,7 @@ export default function HistoryPage() {
                       <button
                         key={r}
                         onClick={() => { setDateRange(r); setMobileVisible(MOBILE_PAGE_STEP) }}
-                        className={`px-3.5 py-1.5 rounded-full font-label text-[10px] uppercase tracking-[0.06rem] transition-colors ${
+                        className={`px-4 min-h-11 rounded-full font-label text-[11px] uppercase tracking-wider transition-colors ${
                           dateRange === r
                             ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                             : 'bg-[var(--surface-container-high)] text-[var(--on-surface-variant)]'
@@ -393,7 +395,7 @@ export default function HistoryPage() {
                 {/* Hustle dropdown */}
                 {hustles.length > 0 && (
                   <div>
-                    <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mb-2">
+                    <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-2">
                       Hustle
                     </p>
                     <CustomDropdown
@@ -416,10 +418,10 @@ export default function HistoryPage() {
               Array.from({ length: 5 }).map((_, i) => <MobileTransactionRowSkeleton key={i} />)
             ) : merged.length === 0 ? (
               <div className="py-16 text-center">
-                <p className="font-label text-[10px] uppercase tracking-[0.06rem] text-[var(--on-surface-variant)]">
+                <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
                   {hasCriteria ? noMatchTitle : 'Nothing logged yet'}
                 </p>
-                <p className="text-xs text-[var(--on-surface-variant)] opacity-50 mt-1 mb-6">
+                <p className="text-xs text-[var(--on-surface-variant)] mt-1 mb-6">
                   {hasCriteria ? noMatchHint : 'Tap Log to record your first entry'}
                 </p>
                 {hasCriteria ? clearButton : (
@@ -445,7 +447,7 @@ export default function HistoryPage() {
                 {mobileVisible < merged.length && (
                   <button
                     onClick={() => setMobileVisible(v => v + MOBILE_PAGE_STEP)}
-                    className="w-full py-3 rounded-full bg-[var(--surface-container-low)] font-label text-[10px] uppercase tracking-[0.08rem] text-[var(--on-surface-variant)] mt-1"
+                    className="w-full py-3 rounded-full bg-[var(--surface-container-low)] font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-1"
                   >
                     Show more
                   </button>
@@ -463,7 +465,7 @@ export default function HistoryPage() {
         {/* Page Header */}
         <div className="flex items-end justify-between pt-10 mb-10">
           <div>
-            <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mb-2">
+            <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-2">
               All your entries
             </p>
             <h1 className="font-headline font-black text-5xl text-[var(--primary)] tracking-tight">
@@ -518,7 +520,7 @@ export default function HistoryPage() {
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search transactions…"
-              className="w-full pl-16 pr-6 py-5 bg-transparent font-body text-base text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)] placeholder:opacity-40 focus:outline-none rounded-t-[2rem]"
+              className="w-full pl-16 pr-6 py-5 bg-transparent font-body text-base text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)] focus:outline-none rounded-t-[2rem]"
             />
           </div>
 
@@ -534,10 +536,10 @@ export default function HistoryPage() {
                 <button
                   key={t}
                   onClick={() => handleTabChange(t)}
-                  className={`px-4 py-1.5 rounded-full font-label text-[10px] uppercase tracking-[0.08rem] transition-colors ${
+                  className={`px-4 min-h-9 rounded-full font-label text-[11px] uppercase tracking-wider transition-colors ${
                     tab === t
                       ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
-                      : 'text-[var(--on-surface-variant)] opacity-60 hover:opacity-100'
+                      : 'text-[var(--on-surface-variant)]'
                   }`}
                 >
                   {t === 'all' ? 'All' : t === 'income' ? 'Income' : 'Expenses'}
@@ -565,7 +567,7 @@ export default function HistoryPage() {
 
             {/* Entry count */}
             {!loading && (
-              <span className="ml-auto font-label text-[10px] uppercase tracking-[0.06rem] text-[var(--on-surface-variant)] opacity-60">
+              <span className="ml-auto font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
                 {merged.length} {merged.length === 1 ? 'entry' : 'entries'}
               </span>
             )}
@@ -580,10 +582,10 @@ export default function HistoryPage() {
             </div>
           ) : merged.length === 0 ? (
             <div className="py-20 text-center squircle bg-[var(--surface-container-low)]">
-              <p className="font-label text-[10px] uppercase tracking-[0.06rem] text-[var(--on-surface-variant)]">
+              <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
                 {hasCriteria ? noMatchTitle : 'Nothing logged yet'}
               </p>
-              <p className="text-sm text-[var(--on-surface-variant)] opacity-50 mt-1">
+              <p className="text-sm text-[var(--on-surface-variant)] mt-1">
                 {hasCriteria ? noMatchHint : 'Use Log to record your first entry'}
               </p>
               {hasCriteria && <div className="mt-6">{clearButton}</div>}
@@ -593,7 +595,7 @@ export default function HistoryPage() {
               {Array.from(grouped.entries()).map(([month, entries]) => (
                 <div key={month}>
                   <div className="flex items-center gap-4 mb-3">
-                    <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 whitespace-nowrap">
+                    <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] whitespace-nowrap">
                       {month}
                     </p>
                     <div className="flex-1 h-px" style={{ backgroundColor: 'rgba(2,36,72,0.08)' }} />
@@ -611,14 +613,14 @@ export default function HistoryPage() {
           {/* Pagination */}
           {!loading && merged.length > DESKTOP_PAGE_SIZE && (
             <div className="flex items-center justify-between pt-6">
-              <p className="font-label text-[10px] uppercase tracking-[0.06rem] text-[var(--on-surface-variant)] opacity-60">
+              <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
                 {(safePage - 1) * DESKTOP_PAGE_SIZE + 1}–{Math.min(safePage * DESKTOP_PAGE_SIZE, merged.length)} of {merged.length}
               </p>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setDesktopPage(p => Math.max(1, p - 1))}
                   disabled={safePage === 1}
-                  className="w-8 h-8 rounded-full bg-[var(--surface-container-low)] flex items-center justify-center text-[var(--on-surface-variant)] disabled:opacity-30 hover:bg-[var(--surface-container-high)] transition-colors"
+                  className="w-11 h-11 rounded-full bg-[var(--surface-container-low)] flex items-center justify-center text-[var(--on-surface-variant)] disabled:opacity-30 hover:bg-[var(--surface-container-high)] transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -627,11 +629,11 @@ export default function HistoryPage() {
                   .map((p, idx, arr) => (
                     <span key={p} className="flex items-center gap-2">
                       {idx > 0 && arr[idx - 1] !== p - 1 && (
-                        <span className="font-label text-[10px] text-[var(--on-surface-variant)] opacity-40">…</span>
+                        <span className="font-label text-[11px] text-[var(--on-surface-variant)] ">…</span>
                       )}
                       <button
                         onClick={() => setDesktopPage(p)}
-                        className={`w-8 h-8 rounded-full font-label text-[10px] transition-colors ${
+                        className={`w-11 h-11 rounded-full font-label text-[11px] transition-colors ${
                           p === safePage
                             ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                             : 'bg-[var(--surface-container-low)] text-[var(--on-surface-variant)] hover:bg-[var(--surface-container-high)]'
@@ -645,7 +647,7 @@ export default function HistoryPage() {
                 <button
                   onClick={() => setDesktopPage(p => Math.min(totalPages, p + 1))}
                   disabled={safePage === totalPages}
-                  className="w-8 h-8 rounded-full bg-[var(--surface-container-low)] flex items-center justify-center text-[var(--on-surface-variant)] disabled:opacity-30 hover:bg-[var(--surface-container-high)] transition-colors"
+                  className="w-11 h-11 rounded-full bg-[var(--surface-container-low)] flex items-center justify-center text-[var(--on-surface-variant)] disabled:opacity-30 hover:bg-[var(--surface-container-high)] transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -653,14 +655,6 @@ export default function HistoryPage() {
             </div>
           )}
         </section>
-
-        {/* Watermark */}
-        <p
-          className="fixed bottom-0 right-0 font-headline font-bold select-none pointer-events-none"
-          style={{ fontSize: '12rem', lineHeight: 1, color: 'var(--primary)', opacity: 0.03 }}
-        >
-          ARCHIVE
-        </p>
       </div>
     </div>
   )

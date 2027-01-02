@@ -135,7 +135,7 @@ export default function GoalsList({ hustleId, hustleColor, globalOnly, title }: 
           <h2 className="font-headline font-bold text-lg text-[var(--primary)]">{headingTitle}</h2>
           {!loading && goals.length > 0 && (
             <span
-              className="font-label text-[9px] uppercase tracking-widest px-2 py-0.5 rounded-full"
+              className="font-label text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-full"
               style={{ backgroundColor: 'var(--surface-container-high)', color: 'var(--on-surface-variant)' }}
             >
               {goals.filter(g => g.is_complete).length}/{goals.length}
@@ -144,7 +144,7 @@ export default function GoalsList({ hustleId, hustleColor, globalOnly, title }: 
         </div>
         <button
           onClick={() => { setEditGoal(null); setShowForm(true) }}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-full font-label text-[10px] uppercase tracking-widest font-bold transition-all active:scale-95"
+          className="flex items-center gap-1.5 px-4 min-h-11 rounded-full font-label text-[11px] uppercase tracking-wider font-bold transition-all active:scale-95"
           style={{ backgroundColor: 'var(--surface-container-high)', color: 'var(--primary)' }}
         >
           <Plus className="w-3.5 h-3.5" strokeWidth={2} />
@@ -173,7 +173,7 @@ export default function GoalsList({ hustleId, hustleColor, globalOnly, title }: 
           </div>
           <button
             onClick={() => { setEditGoal(null); setShowForm(true) }}
-            className="px-6 py-3 rounded-full text-white font-label text-[10px] font-bold tracking-widest uppercase active:scale-95 transition-all"
+            className="px-6 py-3 rounded-full text-white font-label text-[11px] font-bold tracking-wider uppercase active:scale-95 transition-all"
             style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
           >
             Set First Goal

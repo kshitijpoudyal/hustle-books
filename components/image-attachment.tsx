@@ -66,7 +66,7 @@ export function ImageAttachment({ value, onChange }: ImageAttachmentProps) {
     onChange(null)
   }
 
-  const labelCls = 'font-label text-[10px] font-semibold uppercase tracking-[0.1rem] text-[var(--on-surface-variant)]'
+  const labelCls = 'font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]'
 
   if (value) {
     return (
@@ -147,7 +147,7 @@ export function ImageAttachment({ value, onChange }: ImageAttachmentProps) {
       <span className={labelCls}>
         {uploading ? 'Uploading…' : dragging ? 'Drop to attach' : 'Attach Receipt'}
       </span>
-      <span className="ml-auto font-label text-[9px] text-[var(--on-surface-variant)] opacity-30">
+      <span className="ml-auto font-label text-[11px] text-[var(--on-surface-variant)] ">
         Optional
       </span>
     </button>

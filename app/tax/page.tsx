@@ -55,7 +55,7 @@ function YearDropdown({ value, options, onChange }: { value: string; options: Ye
                 className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-[var(--surface-container-low)] transition-colors first:rounded-t-[1.25rem] last:rounded-b-[1.25rem]"
               >
                 <span
-                  className="font-label text-[10px] uppercase tracking-widest"
+                  className="font-label text-[11px] uppercase tracking-wider"
                   style={{ color: opt.value === value ? 'var(--primary)' : 'var(--on-surface-variant)' }}
                 >
                   {opt.label}
@@ -151,7 +151,7 @@ export default function TaxPage() {
           <div className="flex items-start justify-between">
             <div>
               <h2 className="font-headline font-black text-3xl text-[var(--primary)] tracking-tight">Tax Summary</h2>
-              <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] mt-1">
+              <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-1">
                 {periodLabel}
               </p>
             </div>
@@ -195,7 +195,7 @@ export default function TaxPage() {
 
           {/* Income breakdown */}
           <section className="bg-[var(--surface-container-low)] squircle p-6 space-y-4">
-            <h3 className="font-label text-[10px] font-semibold uppercase tracking-[0.1rem] text-[var(--on-surface-variant)]">
+            <h3 className="font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">
               Income Breakdown
             </h3>
             {loading ? (
@@ -207,7 +207,7 @@ export default function TaxPage() {
                 <div className="flex justify-between items-center">
                   <div>
                     <p className="font-headline font-semibold text-sm text-[var(--primary)]">Taxable Income</p>
-                    <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">Marked taxable</p>
+                    <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Marked taxable</p>
                   </div>
                   <span className="font-headline font-black text-base text-[var(--primary)]">{formatCurrency(taxableIncome)}</span>
                 </div>
@@ -215,7 +215,7 @@ export default function TaxPage() {
                 <div className="flex justify-between items-center">
                   <div>
                     <p className="font-headline font-semibold text-sm text-[var(--on-surface-variant)]">Non-Taxable Income</p>
-                    <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">Not included in the tax estimate</p>
+                    <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Not included in the tax estimate</p>
                   </div>
                   <span className="font-headline font-black text-base text-[var(--on-surface-variant)]">{formatCurrency(nonTaxableIncome)}</span>
                 </div>
@@ -226,11 +226,11 @@ export default function TaxPage() {
           {/* Deduction reference */}
           <section className="bg-[var(--surface-container-low)] squircle p-6 space-y-4">
             <div className="flex justify-between items-start">
-              <h3 className="font-label text-[10px] font-semibold uppercase tracking-[0.1rem] text-[var(--on-surface-variant)]">
+              <h3 className="font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">
                 Cost Reference
               </h3>
               <span
-                className="px-2 py-0.5 rounded-full font-label text-[9px] font-bold"
+                className="px-2 py-0.5 rounded-full font-label text-[11px] font-bold"
                 style={{ backgroundColor: 'rgba(0,106,104,0.1)', color: 'var(--secondary)' }}
               >
                 IRS Reference
@@ -247,7 +247,7 @@ export default function TaxPage() {
                   <div>
                     <p className="font-headline font-semibold text-sm text-[var(--on-surface-variant)]">Mileage Deduction</p>
                     {irsLines.map(line => (
-                      <p key={line.rate} className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">
+                      <p key={line.rate} className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
                         {formatMileage(line.miles)} × {formatIrsRate(line.rate)}{irsLines.length > 1 && ` = ${formatCurrency(line.deduction)}`}
                       </p>
                     ))}
@@ -259,7 +259,7 @@ export default function TaxPage() {
                 <div className="flex justify-between items-center">
                   <div>
                     <p className="font-headline font-semibold text-sm text-[var(--primary)]">Vehicle Depreciation</p>
-                    <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">
+                    <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
                       {formatMileage(totalMileage)} × {activeSnapshot?.depreciation_per_mile ? `$${activeSnapshot.depreciation_per_mile}/mi` : '—'}
                     </p>
                   </div>
@@ -272,7 +272,7 @@ export default function TaxPage() {
                 <div className="flex justify-between items-center">
                   <div>
                     <p className="font-headline font-semibold text-sm" style={{ color: 'var(--secondary)' }}>Mileage Deduction Minus Depreciation</p>
-                    <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">What&apos;s left for gas and upkeep</p>
+                    <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">What&apos;s left for gas and upkeep</p>
                   </div>
                   <span className="font-headline font-black text-base" style={{ color: 'var(--secondary)' }}>{formatCurrency(irsDeduction - totalDepreciation)}</span>
                 </div>
@@ -283,7 +283,7 @@ export default function TaxPage() {
           {/* Per-hustle breakdown */}
           {!loading && hustleStats.length > 0 && (
             <section className="space-y-3">
-              <h3 className="font-label text-[10px] font-semibold uppercase tracking-[0.1rem] text-[var(--on-surface-variant)]">
+              <h3 className="font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">
                 Per-Hustle Breakdown
               </h3>
               {hustleStats.map(({ hustle, income, profit }) => {
@@ -300,7 +300,7 @@ export default function TaxPage() {
                       />
                       <div className="min-w-0">
                         <p className="font-headline font-bold text-sm text-[var(--primary)] truncate">{hustle.name}</p>
-                        <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">
+                        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
                           {formatCurrency(income)} income
                         </p>
                       </div>
@@ -312,7 +312,7 @@ export default function TaxPage() {
                       >
                         {formatCurrency(profit)}
                       </p>
-                      <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">
+                      <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
                         net profit
                       </p>
                     </div>
@@ -333,7 +333,7 @@ export default function TaxPage() {
           <div className="flex items-end justify-between mb-10">
             <div>
               <h2 className="font-headline font-black text-4xl text-[var(--primary)] tracking-tight">Tax Summary</h2>
-              <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] mt-2">
+              <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-2">
                 {periodLabel} · {activeSnapshot ? `${formatTaxRate(activeSnapshot.tax_rate)} set-aside rate` : 'No rates set'}{irsRates && ` · ${irsRates} IRS rate`}
               </p>
             </div>
@@ -380,7 +380,7 @@ export default function TaxPage() {
 
             {/* Income breakdown */}
             <section className="bg-[var(--surface-container-low)] squircle p-8 space-y-6">
-              <h3 className="font-label text-[10px] font-semibold uppercase tracking-[0.1rem] text-[var(--on-surface-variant)]">Income Breakdown</h3>
+              <h3 className="font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Income Breakdown</h3>
               {loading ? (
                 <div className="space-y-4">{[1,2].map(i => <div key={i} className="h-10 rounded-full bg-[var(--surface-container-high)] animate-pulse" />)}</div>
               ) : (
@@ -388,7 +388,7 @@ export default function TaxPage() {
                   <div className="flex justify-between items-center">
                     <div>
                       <p className="font-headline font-semibold text-base text-[var(--primary)]">Taxable Income</p>
-                      <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">Marked taxable</p>
+                      <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5">Marked taxable</p>
                     </div>
                     <span className="font-headline font-black text-xl text-[var(--primary)]">{formatCurrency(taxableIncome)}</span>
                   </div>
@@ -396,7 +396,7 @@ export default function TaxPage() {
                   <div className="flex justify-between items-center">
                     <div>
                       <p className="font-headline font-semibold text-base text-[var(--on-surface-variant)]">Non-Taxable Income</p>
-                      <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">Not included in the tax estimate</p>
+                      <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5">Not included in the tax estimate</p>
                     </div>
                     <span className="font-headline font-black text-xl text-[var(--on-surface-variant)]">{formatCurrency(nonTaxableIncome)}</span>
                   </div>
@@ -412,9 +412,9 @@ export default function TaxPage() {
             {/* Cost reference */}
             <section className="bg-[var(--surface-container-low)] squircle p-8 space-y-6">
               <div className="flex justify-between items-center">
-                <h3 className="font-label text-[10px] font-semibold uppercase tracking-[0.1rem] text-[var(--on-surface-variant)]">Cost Reference</h3>
+                <h3 className="font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Cost Reference</h3>
                 <span
-                  className="px-2 py-0.5 rounded-full font-label text-[9px] font-bold"
+                  className="px-2 py-0.5 rounded-full font-label text-[11px] font-bold"
                   style={{ backgroundColor: 'rgba(0,106,104,0.1)', color: 'var(--secondary)' }}
                 >
                   IRS Reference
@@ -429,7 +429,7 @@ export default function TaxPage() {
                     <div>
                       <p className="font-headline font-semibold text-base text-[var(--on-surface-variant)]">Mileage Deduction</p>
                       {irsLines.map(line => (
-                        <p key={line.rate} className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">
+                        <p key={line.rate} className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5">
                           {formatMileage(line.miles)} × {formatIrsRate(line.rate)}{irsLines.length > 1 && ` = ${formatCurrency(line.deduction)}`}
                         </p>
                       ))}
@@ -441,7 +441,7 @@ export default function TaxPage() {
                   <div className="flex justify-between items-center">
                     <div>
                       <p className="font-headline font-semibold text-base text-[var(--primary)]">Vehicle Depreciation</p>
-                      <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">
+                      <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5">
                         {formatMileage(totalMileage)} × {activeSnapshot?.depreciation_per_mile ? `$${activeSnapshot.depreciation_per_mile}/mi` : '—'}
                       </p>
                     </div>
@@ -452,7 +452,7 @@ export default function TaxPage() {
                   <div className="flex justify-between items-center">
                     <div>
                       <p className="font-headline font-semibold text-base" style={{ color: 'var(--secondary)' }}>Mileage Deduction Minus Depreciation</p>
-                      <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">What&apos;s left for gas and upkeep</p>
+                      <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5">What&apos;s left for gas and upkeep</p>
                     </div>
                     <span className="font-headline font-black text-xl" style={{ color: 'var(--secondary)' }}>{formatCurrency(irsDeduction - totalDepreciation)}</span>
                   </div>
@@ -464,7 +464,7 @@ export default function TaxPage() {
           {/* Per-hustle breakdown */}
           {!loading && hustleStats.length > 0 && (
             <section className="bg-[var(--surface-container-low)] squircle p-8">
-              <h3 className="font-label text-[10px] font-semibold uppercase tracking-[0.1rem] text-[var(--on-surface-variant)] mb-6">Per-Hustle Breakdown</h3>
+              <h3 className="font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)] mb-6">Per-Hustle Breakdown</h3>
               <div className="space-y-2">
                 {hustleStats.map(({ hustle, income, expenses, profit }) => (
                   <div
@@ -477,15 +477,15 @@ export default function TaxPage() {
                     </div>
                     <div className="grid grid-cols-3 gap-8 flex-shrink-0 text-right">
                       <div>
-                        <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">Income</p>
+                        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Income</p>
                         <p className="font-headline font-bold text-sm text-[var(--primary)]">{formatCurrency(income)}</p>
                       </div>
                       <div>
-                        <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">Expenses</p>
+                        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Expenses</p>
                         <p className="font-headline font-bold text-sm" style={{ color: 'var(--expense)' }}>{formatCurrency(expenses)}</p>
                       </div>
                       <div>
-                        <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">Net Profit</p>
+                        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Net Profit</p>
                         <p className="font-headline font-black text-sm" style={{ color: profit >= 0 ? 'var(--secondary)' : 'var(--expense)' }}>
                           {formatCurrency(profit)}
                         </p>
@@ -500,7 +500,7 @@ export default function TaxPage() {
           {/* Empty state */}
           {!loading && hustleStats.length === 0 && (
             <div className="py-20 text-center">
-              <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-50">
+              <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
                 No income logged for {periodLabel.toLowerCase()}
               </p>
             </div>

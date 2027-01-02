@@ -5,6 +5,8 @@ import { X, Delete, Clock } from 'lucide-react'
 
 interface CalculatorModalProps {
   onClose: () => void
+  /** When given, shows a button that hands the result back to the form */
+  onUse?: (amount: string) => void
 }
 
 type CalcOp = '+' | '−' | '×' | '÷' | null
@@ -36,7 +38,7 @@ function loadHistory(): HistoryEntry[] {
   return []
 }
 
-export default function CalculatorModal({ onClose }: CalculatorModalProps) {
+export default function CalculatorModal({ onClose, onUse }: CalculatorModalProps) {
   const saved = useRef(loadState())
 
   const [display, setDisplay] = useState<string>(saved.current?.display ?? '0')
@@ -146,26 +148,29 @@ export default function CalculatorModal({ onClose }: CalculatorModalProps) {
 
   const isActiveOp = (o: CalcOp) => op === o && fresh
 
+  // The result so far, finishing any sum still being typed
+  const pending = stored !== null && op && !fresh ? compute(stored, parseFloat(display), op) : parseFloat(display)
+
   return (
     <>
       {/* Floating panel — no backdrop so the rest of the app remains interactive */}
       <div
-        className="fixed z-50 bottom-24 right-4 lg:bottom-8 lg:right-8 w-72 squircle overflow-hidden"
+        className="fixed z-50 bottom-24 right-4 lg:bottom-8 lg:right-8 w-72 squircle overflow-hidden animate-in fade-in zoom-in-95 duration-150"
         style={{ boxShadow: '0 4px 16px rgba(30,58,95,0.25), 0 24px 60px rgba(30,58,95,0.45), 0 64px 120px rgba(30,58,95,0.30)', backgroundColor: 'var(--surface-container-low)' }}
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-4 pb-2">
-          <span className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)]">Calculator</span>
+          <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">Calculator</span>
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setShowHistory(h => !h)}
               aria-label="Toggle history"
-              className="w-7 h-7 rounded-full flex items-center justify-center transition-colors"
+              className="w-11 h-11 rounded-full flex items-center justify-center transition-colors"
               style={{ backgroundColor: showHistory ? 'var(--secondary)' : 'var(--surface-container-high)' }}
             >
               <Clock className="w-3.5 h-3.5" style={{ color: showHistory ? 'white' : 'var(--on-surface-variant)' }} strokeWidth={2} />
             </button>
-            <button onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--surface-container-high)' }}>
+            <button onClick={onClose} aria-label="Close calculator" className="w-11 h-11 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--surface-container-high)' }}>
               <X className="w-3.5 h-3.5 text-[var(--on-surface-variant)]" strokeWidth={2} />
             </button>
           </div>
@@ -180,11 +185,11 @@ export default function CalculatorModal({ onClose }: CalculatorModalProps) {
             >
               {/* History header */}
               <div className="flex items-center justify-between px-3 py-2">
-                <span className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)]">History</span>
+                <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">History</span>
                 {history.length > 0 && (
                   <button
                     onClick={clearHistory}
-                    className="font-label text-[9px] uppercase tracking-widest transition-opacity hover:opacity-70"
+                    className="font-label text-[11px] uppercase tracking-wider transition-opacity hover:opacity-70"
                     style={{ color: 'var(--error, #b3261e)' }}
                   >
                     Clear all
@@ -195,7 +200,7 @@ export default function CalculatorModal({ onClose }: CalculatorModalProps) {
               {/* Entries */}
               <div className="max-h-36 overflow-y-auto">
                 {history.length === 0 ? (
-                  <p className="px-3 pb-3 text-center font-label text-[10px] text-[var(--on-surface-variant)] opacity-50">
+                  <p className="px-3 pb-3 text-center font-label text-[11px] text-[var(--on-surface-variant)] ">
                     No history yet
                   </p>
                 ) : (
@@ -206,7 +211,7 @@ export default function CalculatorModal({ onClose }: CalculatorModalProps) {
                       className="w-full text-right px-3 py-1.5 transition-colors hover:opacity-80 active:scale-[0.98]"
                       style={{ borderTop: i > 0 ? '1px solid var(--surface-container-high)' : undefined }}
                     >
-                      <p className="font-label text-[10px] text-[var(--on-surface-variant)] opacity-60 truncate">{entry.expression}</p>
+                      <p className="font-label text-[11px] text-[var(--on-surface-variant)] truncate">{entry.expression}</p>
                       <p className="font-headline font-bold text-sm text-[var(--primary)]">= {entry.result}</p>
                     </button>
                   ))
@@ -220,7 +225,7 @@ export default function CalculatorModal({ onClose }: CalculatorModalProps) {
         <div className="px-5 pb-3 pt-1">
           <div className="text-right">
             {op && stored !== null && (
-              <p className="font-label text-xs text-[var(--on-surface-variant)] opacity-60 h-4">
+              <p className="font-label text-xs text-[var(--on-surface-variant)] h-4">
                 {fmt(stored)} {op}
               </p>
             )}
@@ -265,6 +270,19 @@ export default function CalculatorModal({ onClose }: CalculatorModalProps) {
           <CalcBtn label="." onClick={() => appendDigit('.')} />
           <CalcBtn label="=" onClick={equals} variant="equals" />
         </div>
+        {onUse && (
+          <div className="px-4 pb-4">
+            <button
+              type="button"
+              disabled={!(pending > 0)}
+              onClick={() => { onUse(pending.toFixed(2)); onClose() }}
+              className="w-full min-h-11 rounded-full font-headline font-bold text-sm text-white disabled:opacity-50"
+              style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
+            >
+              {pending > 0 ? `Use $${pending.toFixed(2)}` : 'Use this amount'}
+            </button>
+          </div>
+        )}
       </div>
     </>
   )

@@ -1,5 +1,5 @@
-import { TrendingUp, TrendingDown, ArrowUp, ArrowDown, Clock, ReceiptText, Building2, Route, ShoppingBag } from 'lucide-react'
-import { formatCurrency, formatMileage } from '@/lib/utils/formatters'
+import { TrendingUp, Wallet, ReceiptText, Building2, ShoppingBag } from 'lucide-react'
+import { formatCurrency } from '@/lib/utils/formatters'
 import StatCard from '@/components/shared/stat-card'
 import type { StatCardProps } from '@/components/shared/stat-card'
 
@@ -9,10 +9,7 @@ interface StatCardsProps {
   totalCogs: number
   netProfit: number
   taxSetAside: number
-  totalMileage: number
-  totalDepreciation: number
   loading: boolean
-  periodLabel: string
   onCardClick?: (key: string) => void
 }
 
@@ -22,10 +19,7 @@ export default function StatCards({
   totalCogs,
   netProfit,
   taxSetAside,
-  totalMileage,
-  totalDepreciation,
   loading,
-  periodLabel,
   onCardClick,
 }: StatCardsProps) {
   const profitPositive = netProfit >= 0
@@ -37,61 +31,40 @@ export default function StatCards({
       value: formatCurrency(netProfit),
       valueColor: profitPositive ? undefined : 'var(--expense)',
       icon: TrendingUp,
-      badge: {
-        text: profitPositive ? periodLabel : 'Loss',
-        className: profitPositive
-          ? 'bg-[var(--secondary-container)] text-[var(--on-secondary-container)]'
-          : 'bg-[var(--error-container)] text-[var(--error)]',
-      },
-      trendIcon: profitPositive ? TrendingUp : TrendingDown,
-      trendColor: profitPositive ? 'var(--secondary)' : 'var(--expense)',
-      trendText: periodLabel,
+      badge: profitPositive ? undefined : { text: 'Loss', className: 'bg-[var(--error-container)] text-[var(--error)]' },
       wide: true,
-      height: 'h-44',
+      height: 'min-h-40',
     },
     {
       key: 'income',
       label: 'Income',
       value: formatCurrency(totalIncome),
-      icon: TrendingUp,
-      badge: { text: periodLabel, className: 'bg-[var(--surface-container-high)] text-[var(--on-surface-variant)]' },
-      trendIcon: ArrowUp,
-      trendColor: 'var(--secondary)',
-      trendText: periodLabel,
-      height: 'h-44',
+      icon: Wallet,
+      height: 'min-h-40',
     },
     {
       key: 'expenses',
       label: 'Expenses',
       value: formatCurrency(totalExpenses),
       icon: ReceiptText,
-      badge: { text: periodLabel, className: 'bg-[var(--error-container)] text-[var(--error)]' },
-      trendIcon: ArrowDown,
-      trendColor: 'var(--expense)',
-      trendText: periodLabel,
-      height: 'h-44',
+      height: 'min-h-40',
     },
     ...(totalCogs !== 0 ? [{
       key: 'cogs',
       label: 'Cost of Goods',
       value: formatCurrency(totalCogs),
       icon: ShoppingBag,
-      badge: { text: periodLabel, className: 'bg-[var(--error-container)] text-[var(--error)]' },
-      trendIcon: ShoppingBag,
-      trendColor: 'var(--expense)',
-      trendText: periodLabel,
-      height: 'h-44',
+      height: 'min-h-40',
     }] : []),
     {
       key: 'taxes',
       label: 'Estimated Taxes',
       value: formatCurrency(taxSetAside),
       icon: Building2,
-      badge: { text: periodLabel, className: 'bg-[var(--tertiary-fixed)] text-[var(--tertiary-container)]' },
-      trendIcon: Clock,
-      trendColor: 'var(--on-surface-variant)',
-      trendText: 'Before deductions',
-      height: 'h-44',
+      sub: 'Before deductions',
+      // Fills the row on phones when there is no cost of goods card beside it
+      wide: totalCogs === 0,
+      height: 'min-h-40',
       href: '/tax',
     },
   ]

@@ -57,7 +57,7 @@ export function MobileHeader() {
       </div>
       <div className="flex items-center gap-3">
         {/* Stacked so it never wraps mid-phrase at 375px */}
-        <p className="text-[10px] leading-tight text-right text-[var(--on-surface-variant)]">
+        <p className="text-[11px] leading-tight text-right text-[var(--on-surface-variant)]">
           Powered by
           <a
             href="https://www.kshitijstudio.com"
@@ -98,7 +98,7 @@ function MobileNav({ pathname }: { pathname: string }) {
               >
                 <PlusCircle className="w-5 h-5 text-white" strokeWidth={1.5} />
               </div>
-              <span className={`font-label uppercase tracking-[0.1rem] text-[9px] mt-1 ${active ? 'font-bold text-[var(--primary)]' : 'text-[var(--on-surface-variant)]'}`}>
+              <span className={`font-label uppercase tracking-wider text-[11px] mt-1 ${active ? 'font-bold text-[var(--primary)]' : 'text-[var(--on-surface-variant)]'}`}>
                 Log
               </span>
             </Link>
@@ -110,11 +110,11 @@ function MobileNav({ pathname }: { pathname: string }) {
             href={href}
             aria-current={active ? 'page' : undefined}
             className={`relative flex flex-col items-center min-w-12 pb-2 transition-[color,opacity,transform] duration-100 active:scale-90 ${
-              active ? 'text-[var(--primary)]' : 'text-[var(--on-surface-variant)] opacity-60'
+              active ? 'text-[var(--primary)]' : 'text-[var(--on-surface-variant)] '
             }`}
           >
             <Icon className="w-5 h-5 mb-1" strokeWidth={active ? 2 : 1} />
-            <span className={`font-label uppercase tracking-[0.1rem] text-[9px] ${active ? 'font-bold' : ''}`}>
+            <span className={`font-label uppercase tracking-wider text-[11px] ${active ? 'font-bold' : ''}`}>
               {label}
             </span>
             {/* Teal dot instead of a border underline (borders are prohibited) */}
@@ -154,7 +154,7 @@ function DesktopSidebar({ pathname }: { pathname: string }) {
         <h1 className="text-2xl font-bold tracking-tighter text-[var(--primary)] font-headline">
           HustleBooks
         </h1>
-        <p className="font-label text-[10px] uppercase tracking-[0.05rem] text-[var(--on-surface-variant)] mt-1">
+        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-1">
           v{process.env.NEXT_PUBLIC_APP_VERSION}
         </p>
       </div>
@@ -201,7 +201,7 @@ function DesktopSidebar({ pathname }: { pathname: string }) {
           Log
         </Link>
 
-        <p className="mt-4 text-center text-[10px] text-[var(--on-surface-variant)]">
+        <p className="mt-4 text-center text-[11px] text-[var(--on-surface-variant)]">
           Powered by{' '}
           <a
             href="https://www.kshitijstudio.com"

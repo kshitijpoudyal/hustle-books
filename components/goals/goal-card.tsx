@@ -109,7 +109,7 @@ export default function GoalCard({ goal, hustleColor, flashMilestone, onEdit, on
             {hasTimeframe && (
               <div className="flex items-center gap-1 mt-0.5">
                 <CalendarRange className="w-3 h-3 flex-shrink-0" style={{ color: 'var(--on-surface-variant)' }} strokeWidth={1.5} />
-                <span className="font-label text-[9px] uppercase tracking-widest" style={{ color: 'var(--on-surface-variant)' }}>
+                <span className="font-label text-[11px] uppercase tracking-wider" style={{ color: 'var(--on-surface-variant)' }}>
                   {goal.timeframe_start ? formatDate(goal.timeframe_start, 'short') : '—'}
                   {' → '}
                   {goal.timeframe_end ? formatDate(goal.timeframe_end, 'short') : 'Ongoing'}
@@ -122,7 +122,7 @@ export default function GoalCard({ goal, hustleColor, flashMilestone, onEdit, on
         {/* Milestone badge */}
         {tier && tier < 100 && (
           <span
-            className="flex-shrink-0 font-label text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full"
+            className="flex-shrink-0 font-label text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
             style={{
               backgroundColor: `${MILESTONE_COLORS[tier]}1a`,
               color: MILESTONE_COLORS[tier],
@@ -136,7 +136,7 @@ export default function GoalCard({ goal, hustleColor, flashMilestone, onEdit, on
         <div className="flex items-center gap-1 flex-shrink-0">
           <button
             onClick={() => onEdit(goal)}
-            className="w-7 h-7 rounded-xl flex items-center justify-center transition-colors hover:bg-[var(--surface-container-high)]"
+            className="w-11 h-11 rounded-full flex items-center justify-center transition-colors hover:bg-[var(--surface-container-high)]"
             aria-label="Edit goal"
           >
             <Pencil className="w-3.5 h-3.5" style={{ color: 'var(--on-surface-variant)' }} strokeWidth={1.5} />
@@ -145,14 +145,14 @@ export default function GoalCard({ goal, hustleColor, flashMilestone, onEdit, on
             <div className="flex items-center gap-1">
               <button
                 onClick={() => { onDelete(goal.id); setConfirmDelete(false) }}
-                className="font-label text-[9px] uppercase tracking-widest px-2 py-1 rounded-full text-white"
+                className="font-label text-[11px] uppercase tracking-wider px-3 min-h-11 rounded-full text-white"
                 style={{ backgroundColor: 'var(--expense)' }}
               >
                 Delete
               </button>
               <button
                 onClick={() => setConfirmDelete(false)}
-                className="font-label text-[9px] uppercase tracking-widest px-2 py-1 rounded-full"
+                className="font-label text-[11px] uppercase tracking-wider px-3 min-h-11 rounded-full"
                 style={{ backgroundColor: 'var(--surface-container-high)', color: 'var(--on-surface-variant)' }}
               >
                 Cancel
@@ -161,7 +161,7 @@ export default function GoalCard({ goal, hustleColor, flashMilestone, onEdit, on
           ) : (
             <button
               onClick={() => setConfirmDelete(true)}
-              className="w-7 h-7 rounded-xl flex items-center justify-center transition-colors hover:bg-[var(--surface-container-high)]"
+              className="w-11 h-11 rounded-full flex items-center justify-center transition-colors hover:bg-[var(--surface-container-high)]"
               aria-label="Delete goal"
             >
               <Trash2 className="w-3.5 h-3.5" style={{ color: 'var(--expense)' }} strokeWidth={1.5} />
@@ -193,7 +193,7 @@ export default function GoalCard({ goal, hustleColor, flashMilestone, onEdit, on
           }}
         >
           <span
-            className="font-label text-[10px] uppercase tracking-widest font-bold"
+            className="font-label text-[11px] uppercase tracking-wider font-bold"
             style={{ color: MILESTONE_COLORS[tier] }}
           >
             {MILESTONE_LABELS[tier]}

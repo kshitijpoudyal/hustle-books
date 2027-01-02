@@ -37,7 +37,7 @@ export default function HustleSummary({ hustleStats, loading }: HustleSummaryPro
         </div>
         <div>
           <p className="font-headline text-base font-bold text-[var(--primary)]">Add your first hustle</p>
-          <p className="font-label text-[10px] uppercase tracking-[0.05rem] text-[var(--on-surface-variant)] mt-0.5">
+          <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5">
             DoorDash, freelance, lawn care…
           </p>
         </div>
@@ -74,7 +74,7 @@ export default function HustleSummary({ hustleStats, loading }: HustleSummaryPro
 
               {/* Earnings */}
               <div className="mt-auto">
-                <p className="font-label text-[9px] uppercase tracking-[0.06rem] text-[var(--on-surface-variant)]">
+                <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
                   Profit
                 </p>
                 <p
@@ -83,7 +83,7 @@ export default function HustleSummary({ hustleStats, loading }: HustleSummaryPro
                 >
                   {positive ? '' : '−'}{formatCurrency(Math.abs(profit), 'USD', true)}
                 </p>
-                <p className="font-label text-[9px] uppercase tracking-[0.04rem] text-[var(--on-surface-variant)] mt-0.5 opacity-70">
+                <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5 ">
                   {formatCurrency(income, 'USD', true)} in
                 </p>
               </div>
@@ -103,7 +103,7 @@ export default function HustleSummary({ hustleStats, loading }: HustleSummaryPro
         </div>
         <div className="text-center">
           <p className="font-headline text-sm font-bold text-[var(--primary)]">Add Hustle</p>
-          <p className="font-label text-[9px] uppercase tracking-[0.05rem] text-[var(--on-surface-variant)] mt-0.5">
+          <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5">
             Scale your income
           </p>
         </div>

@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Loader2, ArrowRight, TriangleAlert, History } from 'lucide-react'
@@ -16,9 +17,15 @@ import { calcFuelCost, calcDepreciationCost, calcNetMargin, calcMileagePreviewTo
 import { formatCentsPerMile, formatCurrency, formatGasPrice, formatMpg } from '@/lib/utils/formatters'
 import { EXPENSE_CATEGORIES, EXPENSE_PRESETS } from '@/lib/utils/constants'
 import { useFeatureFlags } from '@/lib/context/feature-flags-context'
+import FieldError from '@/components/shared/field-error'
+import { focusFirstInvalid } from '@/lib/utils/focus-invalid'
+import CalculatorButton from '@/components/calculator/calculator-button'
 import type { ExpenseEntry, IncomeEntry } from '@/lib/types'
 
+const CalculatorModal = dynamic(() => import('@/components/calculator/calculator-modal'), { ssr: false })
+
 type Tab = 'income' | 'expense'
+type FormErrors = { hustle?: string; amount?: string; date?: string }
 
 function todayStr(): string {
   return new Date().toISOString().split('T')[0]
@@ -54,8 +61,12 @@ export default function LogPage() {
   const [tab, setTab] = useState<Tab>('income')
   const [submitting, setSubmitting] = useState(false)
 
-  // Income state
-  const [incomeHustleId, setIncomeHustleId] = useState('')
+  const [errors, setErrors] = useState<FormErrors>({})
+  const [showMore, setShowMore] = useState(false)
+  const [showCalculator, setShowCalculator] = useState(false)
+
+  // Income state. A null hustle means not chosen yet, so the last one used is preselected.
+  const [chosenHustleId, setChosenHustleId] = useState<string | null>(null)
   const [incomeAmount, setIncomeAmount] = useState('')
   const [incomeCogs, setIncomeCogs] = useState('')
   const [incomeDesc, setIncomeDesc] = useState('')
@@ -77,6 +88,9 @@ export default function LogPage() {
   const [lastEntry, setLastEntry] = useState<IncomeEntry | null>(null)
 
   const activeHustles = hustles.filter(h => h.is_active)
+  const defaultHustleId = activeHustles.find(h => h.id === lastEntry?.hustle_id)?.id
+    ?? (activeHustles.length === 1 ? activeHustles[0].id : '')
+  const incomeHustleId = chosenHustleId ?? defaultHustleId
 
   // Check if any income entry on the same date already has mileage tracked
   useEffect(() => {
@@ -99,7 +113,6 @@ export default function LogPage() {
   }, [expenseCategory, expenseDate])
 
   useEffect(() => {
-    if (!logAgainEnabled) return
     const supabase = createClient()
     let cancelled = false
     supabase
@@ -111,7 +124,7 @@ export default function LogPage() {
         if (!cancelled && data?.[0]) setLastEntry(data[0])
       })
     return () => { cancelled = true }
-  }, [logAgainEnabled])
+  }, [])
 
   const ratePreview = useMemo(() => {
     const miles = parseFloat(incomeMileage)
@@ -126,12 +139,12 @@ export default function LogPage() {
   }, [incomeMileage, incomeDate, snapshots, ratesLoading])
 
   function resetIncomeForm() {
-    setIncomeHustleId(''); setIncomeAmount(''); setIncomeCogs(''); setIncomeDesc('')
+    setChosenHustleId(null); setIncomeAmount(''); setIncomeCogs(''); setIncomeDesc('')
     setIncomeMileage(''); setIncomeDate(todayStr()); setIncomeTaxable(true); setIncomeReceiptUrl(null)
   }
   function fillFromLastEntry() {
     if (!lastEntry) return
-    setIncomeHustleId(lastEntry.hustle_id)
+    setChosenHustleId(lastEntry.hustle_id)
     setIncomeMileage(lastEntry.mileage != null ? String(lastEntry.mileage) : '')
     setIncomeDesc(lastEntry.description ?? '')
   }
@@ -141,10 +154,21 @@ export default function LogPage() {
     setExpenseDesc(''); setExpenseRecurring(false); setExpenseDate(todayStr()); setExpenseReceiptUrl(null)
   }
 
+  function validate(found: FormErrors) {
+    setErrors(found)
+    const ok = !Object.values(found).some(Boolean)
+    if (!ok) focusFirstInvalid()
+    return ok
+  }
+  function changeTab(next: Tab) { setTab(next); setErrors({}) }
+
   async function doSubmitIncome() {
-    if (!incomeHustleId) { toast.error('Please select a hustle.'); return }
     const amount = parseFloat(incomeAmount)
-    if (!amount || amount <= 0) { toast.error('Please enter a valid amount.'); return }
+    if (!validate({
+      hustle: incomeHustleId ? undefined : 'Choose a hustle',
+      amount: amount > 0 ? undefined : 'Enter an amount above $0',
+      date: incomeDate ? undefined : 'Choose a date',
+    })) return
     setSubmitting(true)
     const miles = parseFloat(incomeMileage) || undefined
     const cogs = isReselling ? (parseFloat(incomeCogs) || undefined) : undefined
@@ -156,12 +180,15 @@ export default function LogPage() {
       receipt_image_url: incomeReceiptUrl,
     })
     setSubmitting(false)
-    if (ok) { toast.success('Income logged!'); resetIncomeForm(); router.push('/') }
+    if (ok) { toast.success('Income saved'); resetIncomeForm(); router.push('/') }
   }
 
   async function doSubmitExpense() {
     const amount = parseFloat(expenseAmount)
-    if (!amount || amount <= 0) { toast.error('Please enter a valid amount.'); return }
+    if (!validate({
+      amount: amount > 0 ? undefined : 'Enter an amount above $0',
+      date: expenseDate ? undefined : 'Choose a date',
+    })) return
     setSubmitting(true)
     const ok = await createExpense({
       hustle_id: expenseHustleId || null, amount, category: expenseCategory,
@@ -170,7 +197,7 @@ export default function LogPage() {
       receipt_image_url: expenseReceiptUrl,
     })
     setSubmitting(false)
-    if (ok) { toast.success('Expense logged!'); resetExpenseForm(); router.push('/') }
+    if (ok) { toast.success('Expense saved'); resetExpenseForm(); router.push('/') }
   }
 
   function handleIncomeSubmit(e: React.FormEvent) { e.preventDefault(); doSubmitIncome() }
@@ -183,7 +210,7 @@ export default function LogPage() {
   const isReselling = selectedHustle?.category === 'reselling_and_flipping'
 
   // Shared label style
-  const labelCls = 'font-label text-[10px] font-semibold uppercase tracking-[0.1rem] text-[var(--on-surface-variant)] mb-2 block'
+  const labelCls = 'font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)] mb-2 block'
   // Bare input inside squircle card (no border, transparent bg)
   const bareInput = 'bg-transparent w-full border-none p-0 focus:ring-0 focus:outline-none text-[var(--primary)] font-headline font-bold'
 
@@ -198,7 +225,7 @@ export default function LogPage() {
             key={val}
             type="button"
             onClick={() => onChange(val)}
-            className="px-3 py-1 rounded-full font-label text-[10px] uppercase tracking-[0.06rem] transition-colors"
+            className="px-4 min-h-11 rounded-full font-label text-[11px] uppercase tracking-wider transition-colors"
             style={{
               backgroundColor: value === val ? 'var(--primary)' : 'var(--surface-container-high)',
               color: value === val ? 'white' : 'var(--on-surface-variant)',
@@ -215,17 +242,17 @@ export default function LogPage() {
     <div className="min-h-screen bg-[var(--surface)]">
 
       {/* ══════════════════ MOBILE ══════════════════ */}
-      <div className="lg:hidden pb-32 overflow-x-hidden">
+      <div className="lg:hidden pb-32 overflow-x-clip">
 
         <main className="px-6 max-w-lg mx-auto">
 
           {/* Segment Toggle */}
-          <div className="flex items-center gap-3 mb-8">
+          <div className="flex items-center gap-3 mb-4">
             <div className="flex flex-1 p-1 bg-[var(--surface-container)] rounded-full">
               {(['income', 'expense'] as const).map(t => (
                 <button
                   key={t}
-                  onClick={() => setTab(t)}
+                  onClick={() => changeTab(t)}
                   className={`flex-1 py-3 px-6 rounded-full font-headline font-bold transition-all duration-300 ${
                     tab === t
                       ? 'bg-[var(--surface-container-lowest)] text-[var(--primary)] shadow-sm'
@@ -240,7 +267,7 @@ export default function LogPage() {
 
           {/* ── INCOME FORM ── */}
           {tab === 'income' && (
-            <form onSubmit={handleIncomeSubmit} className="space-y-6">
+            <form onSubmit={handleIncomeSubmit} noValidate className="space-y-3">
 
               {/* Rates Nudge — shown when RATES_NUDGE flag on and no snapshots */}
               {ratesNudgeEnabled && !ratesLoading && snapshots.length === 0 && (
@@ -250,10 +277,10 @@ export default function LogPage() {
                 >
                   <TriangleAlert className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: 'var(--tertiary-container)' }} strokeWidth={1.5} />
                   <div className="flex-1 min-w-0">
-                    <p className="font-label text-[9px] uppercase tracking-widest font-semibold mb-0.5" style={{ color: 'var(--tertiary-container)' }}>No rates set</p>
+                    <p className="font-label text-[11px] uppercase tracking-wider font-semibold mb-0.5" style={{ color: 'var(--tertiary-container)' }}>No rates set</p>
                     <p className="text-xs leading-relaxed" style={{ color: 'var(--tertiary-container)', opacity: 0.85 }}>Mileage costs won&apos;t be calculated until you add your rates.</p>
                   </div>
-                  <Link href="/rates" className="font-label text-[9px] uppercase tracking-widest font-bold flex-shrink-0 mt-0.5" style={{ color: 'var(--tertiary-container)' }}>Set rates →</Link>
+                  <Link href="/rates" className="font-label text-[11px] uppercase tracking-wider font-bold flex-shrink-0 mt-0.5" style={{ color: 'var(--tertiary-container)' }}>Set rates →</Link>
                 </div>
               )}
 
@@ -272,7 +299,7 @@ export default function LogPage() {
                     <History className="w-4 h-4" strokeWidth={1.5} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-70">Repeat last entry</p>
+                    <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Repeat last entry</p>
                     <p className="font-headline font-bold text-sm text-[var(--primary)] truncate">
                       {lastEntry.hustle?.name ?? 'Last hustle'}{lastEntry.mileage ? ` · ${lastEntry.mileage} mi` : ''}
                     </p>
@@ -293,9 +320,10 @@ export default function LogPage() {
                 ) : (
                   <div className="relative flex items-center">
                     <select
+                      aria-label="Hustle"
+                      aria-invalid={!!errors.hustle}
                       value={incomeHustleId}
-                      onChange={e => setIncomeHustleId(e.target.value)}
-                      required
+                      onChange={e => { setChosenHustleId(e.target.value); setErrors(v => ({ ...v, hustle: undefined })) }}
                       className={`${bareInput} pr-5 cursor-pointer appearance-none`}
                     >
                       <option value="">Choose hustle…</option>
@@ -306,11 +334,12 @@ export default function LogPage() {
                     <span className="absolute right-0 text-[var(--on-surface-variant)]"><ChevronDown /></span>
                   </div>
                 )}
+                <FieldError message={errors.hustle} />
               </div>
 
               {/* Hero amount */}
               <div
-                className="rounded-[32px] p-8 flex flex-col items-center justify-center transition-all duration-300"
+                className="relative rounded-[32px] p-5 flex flex-col items-center justify-center transition-all duration-300"
                 style={{ backgroundColor: 'var(--surface-dim)' }}
               >
                 <label className={`${labelCls} mb-2 text-center`}>Amount</label>
@@ -322,12 +351,15 @@ export default function LogPage() {
                     step="0.01"
                     min="0"
                     placeholder="0.00"
+                    aria-label="Amount"
+                    aria-invalid={!!errors.amount}
                     value={incomeAmount}
-                    onChange={e => setIncomeAmount(e.target.value)}
-                    required
-                    className="bg-transparent text-5xl font-headline font-black text-[var(--primary)] text-center w-full border-none focus:ring-0 focus:outline-none p-0 placeholder:text-[var(--primary)]/20"
+                    onChange={e => { setIncomeAmount(e.target.value); setErrors(v => ({ ...v, amount: undefined })) }}
+                    className="bg-transparent text-5xl font-headline font-black text-[var(--primary)] text-center w-full border-none focus:ring-0 focus:outline-none p-0 placeholder:text-[var(--primary)]/50"
                   />
                 </div>
+                <CalculatorButton onClick={() => setShowCalculator(true)} className="absolute top-3 right-3" />
+                <FieldError message={errors.amount} />
               </div>
 
               {/* Item Cost — reselling only */}
@@ -335,7 +367,7 @@ export default function LogPage() {
                 <div className="bg-[var(--surface-container-low)] squircle p-5">
                   <label className={labelCls}>Item Cost (What you paid)</label>
                   <div className="flex items-center gap-2">
-                    <span className="text-lg font-headline font-bold text-[var(--on-surface-variant)] opacity-50">$</span>
+                    <span className="text-lg font-headline font-bold text-[var(--on-surface-variant)] ">$</span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -349,9 +381,9 @@ export default function LogPage() {
                   </div>
                   {parseFloat(incomeCogs) > 0 && parseFloat(incomeAmount) > 0 && (
                     <div className="mt-3 flex items-center gap-2">
-                      <span className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">Gross margin</span>
+                      <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Gross margin</span>
                       <span
-                        className="px-2.5 py-0.5 rounded-full font-label text-[10px] font-bold"
+                        className="px-2.5 py-0.5 rounded-full font-label text-[11px] font-bold"
                         style={{
                           backgroundColor: calcNetMargin(parseFloat(incomeAmount), parseFloat(incomeCogs)) >= 0
                             ? 'rgba(0,106,104,0.1)' : 'rgba(180,60,40,0.1)',
@@ -372,11 +404,13 @@ export default function LogPage() {
                 <DateShortcuts value={incomeDate} onChange={setIncomeDate} />
                 <input
                   type="date"
+                  aria-label="Date"
+                  aria-invalid={!!errors.date}
                   value={incomeDate}
                   onChange={e => setIncomeDate(e.target.value)}
-                  required
                   className={bareInput}
                 />
+                <FieldError message={errors.date} />
               </div>
 
               {/* Mileage */}
@@ -400,7 +434,7 @@ export default function LogPage() {
                         key={preset}
                         type="button"
                         onClick={() => setIncomeMileage(v => String((parseFloat(v) || 0) + preset))}
-                        className="px-3 py-1.5 rounded-full font-label text-[10px] uppercase tracking-[0.06rem] transition-colors"
+                        className="px-4 min-h-11 rounded-full font-label text-[11px] uppercase tracking-wider transition-colors"
                         style={{ backgroundColor: 'var(--surface-container-high)', color: 'var(--on-surface-variant)' }}
                       >
                         +{preset}
@@ -415,11 +449,11 @@ export default function LogPage() {
                     style={{ backgroundColor: 'rgba(228,226,221,0.5)', border: '1px solid rgba(196,198,207,0.15)' }}
                   >
                     <div className="flex justify-between items-center mb-3">
-                      <span className="font-label text-[9px] uppercase tracking-wider text-[var(--on-surface-variant)]">
+                      <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
                         Estimated trip cost
                       </span>
                       <span
-                        className="px-2 py-0.5 rounded-full font-label text-[9px] font-bold"
+                        className="px-2 py-0.5 rounded-full font-label text-[11px] font-bold"
                         style={{ backgroundColor: 'rgba(0,106,104,0.1)', color: 'var(--secondary)' }}
                       >
                         ESTIMATED
@@ -427,29 +461,40 @@ export default function LogPage() {
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div>
-                        <p className="font-label text-[10px] text-[var(--on-surface-variant)] opacity-60">FUEL</p>
+                        <p className="font-label text-[11px] text-[var(--on-surface-variant)] ">FUEL</p>
                         <p className="text-xs font-bold text-[var(--primary)]">{formatCurrency(ratePreview.fuelCost)}</p>
                       </div>
                       <div>
-                        <p className="font-label text-[10px] text-[var(--on-surface-variant)] opacity-60">DEPRECIATION</p>
+                        <p className="font-label text-[11px] text-[var(--on-surface-variant)] ">DEPRECIATION</p>
                         <p className="text-xs font-bold text-[var(--primary)]">
                           {ratePreview.snapshot.depreciation_per_mile > 0 ? formatCurrency(ratePreview.deprCost) : '—'}
                         </p>
                       </div>
                       <div style={{ borderLeft: '1px solid rgba(196,198,207,0.2)' }}>
-                        <p className="font-label text-[10px] text-[var(--on-surface-variant)] opacity-60">TOTAL</p>
+                        <p className="font-label text-[11px] text-[var(--on-surface-variant)] ">TOTAL</p>
                         <p className="text-xs font-black" style={{ color: 'var(--secondary)' }}>
                           {formatCurrency(calcMileagePreviewTotal(ratePreview.fuelCost, ratePreview.deprCost, ratePreview.snapshot.depreciation_per_mile))}
                         </p>
                       </div>
                     </div>
-                    <p className="font-label text-[8px] uppercase tracking-wider text-[var(--on-surface-variant)] opacity-40 mt-2 text-center">
+                    <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-2 text-center">
                       IRS &amp; analytics only — log a fuel expense for actual spend
                     </p>
                   </div>
                 )}
               </div>
 
+              <button
+                type="button"
+                aria-expanded={showMore}
+                onClick={() => setShowMore(v => !v)}
+                className="w-full min-h-12 px-5 flex items-center justify-between rounded-full bg-[var(--surface-container-low)] text-sm font-headline font-semibold text-[var(--primary)]"
+              >
+                More: notes, receipt, tax
+                <span className={`transition-transform ${showMore ? 'rotate-180' : ''}`}><ChevronDown /></span>
+              </button>
+              {showMore && (
+                <div className="space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
               {/* Notes */}
               <div className="bg-[var(--surface-container-low)] squircle p-5">
                 <label className={labelCls}>Notes</label>
@@ -469,14 +514,14 @@ export default function LogPage() {
               <div className="flex justify-between items-center bg-[var(--surface-container-low)] squircle p-5">
                 <div>
                   <label className={`${labelCls} mb-0.5`}>Taxable Income</label>
-                  <p className="text-xs text-[var(--on-surface-variant)]/60 font-medium">Set aside tax on this income</p>
+                  <p className="text-xs text-[var(--on-surface-variant)] font-medium">Set aside tax on this income</p>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={incomeTaxable}
                   onClick={() => setIncomeTaxable(v => !v)}
-                  className="w-12 h-6 rounded-full relative transition-colors duration-300 flex-shrink-0"
+                  className="w-12 h-6 rounded-full relative before:absolute before:-inset-2.5 transition-colors duration-300 flex-shrink-0"
                   style={{ backgroundColor: incomeTaxable ? 'var(--primary)' : 'var(--surface-container-high)' }}
                 >
                   <span
@@ -485,12 +530,14 @@ export default function LogPage() {
                   />
                 </button>
               </div>
+                </div>
+              )}
 
               {/* CTA */}
               <button
                 type="submit"
                 disabled={submitting || activeHustles.length === 0}
-                className="w-full py-5 squircle text-white font-headline font-bold text-lg shadow-[0_32px_64px_rgba(2,36,72,0.15)] active:scale-[0.98] transition-transform duration-200 flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="sticky bottom-28 z-10 w-full py-4 rounded-full text-white font-headline font-bold text-lg shadow-[0_12px_32px_rgba(2,36,72,0.3)] active:scale-[0.98] transition-transform duration-200 flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
               >
                 {submitting ? <><Loader2 className="w-5 h-5 animate-spin" /> Saving…</> : 'Save income'}
@@ -500,7 +547,7 @@ export default function LogPage() {
 
           {/* ── EXPENSE FORM ── */}
           {tab === 'expense' && (
-            <form onSubmit={handleExpenseSubmit} className="space-y-6">
+            <form onSubmit={handleExpenseSubmit} noValidate className="space-y-3">
 
               {/* Hustle selector (optional) */}
               <div className="bg-[var(--surface-container-low)] squircle p-5">
@@ -522,7 +569,7 @@ export default function LogPage() {
 
               {/* Hero amount */}
               <div
-                className="rounded-[32px] p-8 flex flex-col items-center justify-center transition-all duration-300"
+                className="relative rounded-[32px] p-5 flex flex-col items-center justify-center transition-all duration-300"
                 style={{ backgroundColor: 'var(--surface-dim)' }}
               >
                 <label className={`${labelCls} mb-2 text-center`}>Amount</label>
@@ -534,12 +581,15 @@ export default function LogPage() {
                     step="0.01"
                     min="0"
                     placeholder="0.00"
+                    aria-label="Amount"
+                    aria-invalid={!!errors.amount}
                     value={expenseAmount}
-                    onChange={e => setExpenseAmount(e.target.value)}
-                    required
-                    className="bg-transparent text-5xl font-headline font-black text-[var(--primary)] text-center w-full border-none focus:ring-0 focus:outline-none p-0 placeholder:text-[var(--primary)]/20"
+                    onChange={e => { setExpenseAmount(e.target.value); setErrors(v => ({ ...v, amount: undefined })) }}
+                    className="bg-transparent text-5xl font-headline font-black text-[var(--primary)] text-center w-full border-none focus:ring-0 focus:outline-none p-0 placeholder:text-[var(--primary)]/50"
                   />
                 </div>
+                <CalculatorButton onClick={() => setShowCalculator(true)} className="absolute top-3 right-3" />
+                <FieldError message={errors.amount} />
               </div>
 
               {/* Category */}
@@ -559,7 +609,7 @@ export default function LogPage() {
                   <span className="absolute right-0 text-[var(--on-surface-variant)]"><ChevronDown /></span>
                 </div>
                 {expenseCategory === 'fuel' && !hasMileageOnDate && (
-                  <p className="mt-3 font-label text-[9px] uppercase tracking-[0.05rem] text-[var(--on-surface-variant)] opacity-70 leading-relaxed">
+                  <p className="mt-3 font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] leading-relaxed">
                     Log actual fill-up here. Mileage on income entries is for IRS records only.
                   </p>
                 )}
@@ -569,7 +619,7 @@ export default function LogPage() {
                     style={{ backgroundColor: 'var(--tertiary-fixed)' }}
                   >
                     <TriangleAlert className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" style={{ color: 'var(--tertiary-container)' }} strokeWidth={1.5} />
-                    <p className="font-label text-[9px] uppercase tracking-[0.04rem] leading-relaxed" style={{ color: 'var(--tertiary-container)' }}>
+                    <p className="font-label text-[11px] uppercase tracking-wider leading-relaxed" style={{ color: 'var(--tertiary-container)' }}>
                       You already tracked mileage on this date. Logging a fuel expense too may duplicate your fuel cost — mileage is for IRS records, not profit.
                     </p>
                   </div>
@@ -581,7 +631,7 @@ export default function LogPage() {
                         key={amt}
                         type="button"
                         onClick={() => setExpenseAmount(String(amt))}
-                        className="px-3 py-1.5 rounded-full font-label text-[10px] uppercase tracking-[0.06rem] transition-colors"
+                        className="px-4 min-h-11 rounded-full font-label text-[11px] uppercase tracking-wider transition-colors"
                         style={{ backgroundColor: 'var(--surface-container-high)', color: 'var(--on-surface-variant)' }}
                       >
                         ${amt}
@@ -597,25 +647,38 @@ export default function LogPage() {
                 <DateShortcuts value={expenseDate} onChange={setExpenseDate} />
                 <input
                   type="date"
+                  aria-label="Date"
+                  aria-invalid={!!errors.date}
                   value={expenseDate}
                   onChange={e => setExpenseDate(e.target.value)}
-                  required
                   className={bareInput}
                 />
+                <FieldError message={errors.date} />
               </div>
 
+              <button
+                type="button"
+                aria-expanded={showMore}
+                onClick={() => setShowMore(v => !v)}
+                className="w-full min-h-12 px-5 flex items-center justify-between rounded-full bg-[var(--surface-container-low)] text-sm font-headline font-semibold text-[var(--primary)]"
+              >
+                More: repeat, notes, receipt
+                <span className={`transition-transform ${showMore ? 'rotate-180' : ''}`}><ChevronDown /></span>
+              </button>
+              {showMore && (
+                <div className="space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
               {/* Recurring toggle */}
               <div className="flex justify-between items-center bg-[var(--surface-container-low)] squircle p-5">
                 <div>
                   <label className={`${labelCls} mb-0.5`}>Recurring</label>
-                  <p className="text-xs text-[var(--on-surface-variant)]/60 font-medium">Repeats monthly</p>
+                  <p className="text-xs text-[var(--on-surface-variant)] font-medium">Repeats monthly</p>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={expenseRecurring}
                   onClick={() => setExpenseRecurring(v => !v)}
-                  className="w-12 h-6 rounded-full relative transition-colors duration-300 flex-shrink-0"
+                  className="w-12 h-6 rounded-full relative before:absolute before:-inset-2.5 transition-colors duration-300 flex-shrink-0"
                   style={{ backgroundColor: expenseRecurring ? 'var(--primary)' : 'var(--surface-container-high)' }}
                 >
                   <span
@@ -639,12 +702,14 @@ export default function LogPage() {
 
               {/* Receipt image */}
               <ImageAttachment value={expenseReceiptUrl} onChange={setExpenseReceiptUrl} />
+                </div>
+              )}
 
               {/* CTA */}
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-5 squircle text-white font-headline font-bold text-lg shadow-[0_32px_64px_rgba(2,36,72,0.15)] active:scale-[0.98] transition-transform duration-200 flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="sticky bottom-28 z-10 w-full py-4 rounded-full text-white font-headline font-bold text-lg shadow-[0_12px_32px_rgba(2,36,72,0.3)] active:scale-[0.98] transition-transform duration-200 flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
               >
                 {submitting ? <><Loader2 className="w-5 h-5 animate-spin" /> Saving…</> : 'Save expense'}
@@ -662,11 +727,11 @@ export default function LogPage() {
               {(['income', 'expense'] as const).map(t => (
                 <button
                   key={t}
-                  onClick={() => setTab(t)}
-                  className={`px-5 py-2 rounded-full font-label text-[10px] uppercase tracking-[0.08rem] transition-all duration-300 ${
+                  onClick={() => changeTab(t)}
+                  className={`px-5 py-2 rounded-full font-label text-[11px] uppercase tracking-wider transition-all duration-300 ${
                     tab === t
                       ? 'bg-[var(--surface-container-lowest)] text-[var(--primary)] font-semibold shadow-sm'
-                      : 'text-[var(--on-surface-variant)] opacity-60 hover:opacity-100'
+                      : 'text-[var(--on-surface-variant)]'
                   }`}
                 >
                   {t === 'income' ? 'Income' : 'Expense'}
@@ -682,10 +747,10 @@ export default function LogPage() {
               >
                 <TriangleAlert className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: 'var(--tertiary-container)' }} strokeWidth={1.5} />
                 <div className="flex-1">
-                  <p className="font-label text-[9px] uppercase tracking-widest font-semibold mb-0.5" style={{ color: 'var(--tertiary-container)' }}>No rates set</p>
+                  <p className="font-label text-[11px] uppercase tracking-wider font-semibold mb-0.5" style={{ color: 'var(--tertiary-container)' }}>No rates set</p>
                   <p className="text-xs leading-relaxed" style={{ color: 'var(--tertiary-container)', opacity: 0.85 }}>Mileage costs won&apos;t be calculated until you add your rates.</p>
                 </div>
-                <Link href="/rates" className="font-label text-[9px] uppercase tracking-widest font-bold flex-shrink-0" style={{ color: 'var(--tertiary-container)' }}>Set rates →</Link>
+                <Link href="/rates" className="font-label text-[11px] uppercase tracking-wider font-bold flex-shrink-0" style={{ color: 'var(--tertiary-container)' }}>Set rates →</Link>
               </div>
             )}
 
@@ -704,7 +769,7 @@ export default function LogPage() {
                   <History className="w-4 h-4" strokeWidth={1.5} />
                 </div>
                 <div className="flex-1 min-w-0 text-left">
-                  <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-70">Repeat last entry</p>
+                  <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Repeat last entry</p>
                   <p className="font-headline font-bold text-sm text-[var(--primary)] truncate">
                     {lastEntry.hustle?.name ?? 'Last hustle'}{lastEntry.mileage ? ` · ${lastEntry.mileage} mi` : ''}
                   </p>
@@ -715,10 +780,10 @@ export default function LogPage() {
 
             {/* Hero amount */}
             <section
-              className="squircle p-12 flex flex-col items-center justify-center gap-4"
+              className="relative squircle p-12 flex flex-col items-center justify-center gap-4"
               style={{ backgroundColor: 'rgba(220,218,212,0.4)' }}
             >
-              <span className="font-label text-[0.65rem] uppercase tracking-[0.2rem] text-[var(--primary)]/60">
+              <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
                 {tab === 'income' ? 'Amount Earned' : 'Amount Spent'}
               </span>
               <div className="flex items-baseline gap-2 w-full max-w-sm justify-center">
@@ -730,10 +795,17 @@ export default function LogPage() {
                   min="0"
                   placeholder="0.00"
                   value={tab === 'income' ? incomeAmount : expenseAmount}
-                  onChange={e => tab === 'income' ? setIncomeAmount(e.target.value) : setExpenseAmount(e.target.value)}
-                  className="bg-transparent border-none text-center font-headline text-7xl text-[var(--primary)] focus:ring-0 focus:outline-none w-full placeholder:text-[var(--primary)]/20"
+                  aria-label="Amount"
+                  aria-invalid={!!errors.amount}
+                  onChange={e => {
+                    if (tab === 'income') setIncomeAmount(e.target.value); else setExpenseAmount(e.target.value)
+                    setErrors(v => ({ ...v, amount: undefined }))
+                  }}
+                  className="bg-transparent border-none text-center font-headline text-7xl text-[var(--primary)] focus:ring-0 focus:outline-none w-full placeholder:text-[var(--primary)]/50"
                 />
               </div>
+              <CalculatorButton onClick={() => setShowCalculator(true)} className="absolute top-5 right-5" />
+              <FieldError message={errors.amount} />
             </section>
 
             {/* Form bento */}
@@ -744,7 +816,7 @@ export default function LogPage() {
 
                 {/* Hustle */}
                 <div className="bg-[var(--surface-container-low)] p-6 squircle space-y-4">
-                  <label className="font-label text-[0.65rem] uppercase tracking-widest text-[var(--on-surface-variant)] block">
+                  <label className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] block">
                     {tab === 'income' ? 'Select Hustle' : 'Hustle (Optional)'}
                   </label>
                   {hustlesLoading ? (
@@ -755,8 +827,12 @@ export default function LogPage() {
                     <div className="relative">
                       <select
                         value={tab === 'income' ? incomeHustleId : expenseHustleId}
-                        onChange={e => tab === 'income' ? setIncomeHustleId(e.target.value) : setExpenseHustleId(e.target.value)}
-                        required={tab === 'income'}
+                        aria-label="Hustle"
+                        aria-invalid={!!errors.hustle}
+                        onChange={e => {
+                          if (tab === 'income') setChosenHustleId(e.target.value); else setExpenseHustleId(e.target.value)
+                          setErrors(v => ({ ...v, hustle: undefined }))
+                        }}
                         className="w-full bg-[var(--surface-container-highest)] border-none squircle h-14 px-4 pr-10 font-headline text-[var(--on-surface)] focus:ring-2 focus:ring-[var(--primary)]/10 focus:outline-none appearance-none cursor-pointer"
                       >
                         {tab === 'income' && <option value="">Choose hustle…</option>}
@@ -770,13 +846,14 @@ export default function LogPage() {
                       </span>
                     </div>
                   )}
+                  <FieldError message={errors.hustle} />
                 </div>
 
                 {/* Date + Category (expense) */}
                 <div className="bg-[var(--surface-container-low)] p-6 squircle space-y-4">
                   {tab === 'expense' && (
                     <div className="space-y-2">
-                      <label className="font-label text-[0.65rem] uppercase tracking-widest text-[var(--on-surface-variant)] block">Category</label>
+                      <label className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] block">Category</label>
                       <div className="relative">
                         <select
                           value={expenseCategory}
@@ -793,7 +870,7 @@ export default function LogPage() {
                         </span>
                       </div>
                       {expenseCategory === 'fuel' && !hasMileageOnDate && (
-                        <p className="font-label text-[9px] uppercase tracking-[0.05rem] text-[var(--on-surface-variant)] opacity-60">
+                        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
                           Log actual fill-up here. Mileage on income entries is for IRS records only.
                         </p>
                       )}
@@ -803,7 +880,7 @@ export default function LogPage() {
                           style={{ backgroundColor: 'var(--tertiary-fixed)' }}
                         >
                           <TriangleAlert className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" style={{ color: 'var(--tertiary-container)' }} strokeWidth={1.5} />
-                          <p className="font-label text-[9px] uppercase tracking-[0.04rem] leading-relaxed" style={{ color: 'var(--tertiary-container)' }}>
+                          <p className="font-label text-[11px] uppercase tracking-wider leading-relaxed" style={{ color: 'var(--tertiary-container)' }}>
                             You already tracked mileage on this date. Logging a fuel expense too may duplicate your fuel cost — mileage is for IRS records, not profit.
                           </p>
                         </div>
@@ -815,7 +892,7 @@ export default function LogPage() {
                               key={amt}
                               type="button"
                               onClick={() => setExpenseAmount(String(amt))}
-                              className="px-3 py-1.5 rounded-full font-label text-[10px] uppercase tracking-[0.06rem] transition-colors"
+                              className="px-4 min-h-11 rounded-full font-label text-[11px] uppercase tracking-wider transition-colors"
                               style={{ backgroundColor: 'var(--surface-container-high)', color: 'var(--on-surface-variant)' }}
                             >
                               ${amt}
@@ -826,7 +903,7 @@ export default function LogPage() {
                     </div>
                   )}
                   <div className="space-y-2">
-                    <label className="font-label text-[0.65rem] uppercase tracking-widest text-[var(--on-surface-variant)] block">Date</label>
+                    <label className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] block">Date</label>
                     <DateShortcuts
                       value={tab === 'income' ? incomeDate : expenseDate}
                       onChange={tab === 'income' ? setIncomeDate : setExpenseDate}
@@ -835,15 +912,17 @@ export default function LogPage() {
                       type="date"
                       value={tab === 'income' ? incomeDate : expenseDate}
                       onChange={e => tab === 'income' ? setIncomeDate(e.target.value) : setExpenseDate(e.target.value)}
-                      required
+                      aria-label="Date"
+                      aria-invalid={!!errors.date}
                       className="w-full bg-[var(--surface-container-highest)] border-none squircle h-14 px-4 font-headline text-sm text-[var(--on-surface)] focus:ring-2 focus:ring-[var(--primary)]/10 focus:outline-none"
                     />
+                    <FieldError message={errors.date} />
                   </div>
 
                   {/* Item Cost — reselling only */}
                   {tab === 'income' && isReselling && (
                     <div className="space-y-2">
-                      <label className="font-label text-[0.65rem] uppercase tracking-widest text-[var(--on-surface-variant)] block">Item Cost (What you paid)</label>
+                      <label className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] block">Item Cost (What you paid)</label>
                       <div className="relative flex items-center bg-[var(--surface-container-highest)] squircle h-14 px-4 gap-2">
                         <span className="font-headline text-[var(--on-surface)] opacity-40">$</span>
                         <input
@@ -858,7 +937,7 @@ export default function LogPage() {
                         />
                         {parseFloat(incomeCogs) > 0 && parseFloat(incomeAmount) > 0 && (
                           <span
-                            className="px-2.5 py-0.5 rounded-full font-label text-[10px] font-bold whitespace-nowrap"
+                            className="px-2.5 py-0.5 rounded-full font-label text-[11px] font-bold whitespace-nowrap"
                             style={{
                               backgroundColor: calcNetMargin(parseFloat(incomeAmount), parseFloat(incomeCogs)) >= 0
                                 ? 'rgba(0,106,104,0.1)' : 'rgba(180,60,40,0.1)',
@@ -878,7 +957,7 @@ export default function LogPage() {
               {/* Right col — Notes + Toggle */}
               <div>
                 <div className="bg-[var(--surface-container-low)] p-6 squircle h-full flex flex-col gap-4">
-                  <label className="font-label text-[0.65rem] uppercase tracking-widest text-[var(--on-surface-variant)] block">
+                  <label className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] block">
                     Notes
                   </label>
                   <textarea
@@ -895,7 +974,7 @@ export default function LogPage() {
                       <span className="font-headline font-semibold text-sm text-[var(--on-surface)]">
                         {tab === 'income' ? 'Taxable Income' : 'Recurring Expense'}
                       </span>
-                      <span className="font-label text-[0.6rem] uppercase tracking-tight text-[var(--on-surface-variant)]">
+                      <span className="font-label text-[11px] uppercase tracking-tight text-[var(--on-surface-variant)]">
                         {tab === 'income' ? 'Set aside tax on this income' : 'Repeats monthly'}
                       </span>
                     </div>
@@ -904,7 +983,7 @@ export default function LogPage() {
                       role="switch"
                       aria-checked={tab === 'expense' ? expenseRecurring : incomeTaxable}
                       onClick={() => { if (tab === 'income') setIncomeTaxable(v => !v); else setExpenseRecurring(v => !v) }}
-                      className="w-11 h-6 rounded-full relative transition-colors duration-300 flex-shrink-0"
+                      className="w-11 h-6 rounded-full relative before:absolute before:-inset-2.5 transition-colors duration-300 flex-shrink-0"
                       style={{
                         backgroundColor: (tab === 'income' ? incomeTaxable : expenseRecurring)
                           ? 'var(--secondary)' : 'var(--surface-container-highest)',
@@ -931,7 +1010,7 @@ export default function LogPage() {
               {tab === 'income' && (
                 <div className="col-span-2 grid grid-cols-3 gap-6">
                   <div className="col-span-2 bg-[var(--surface-container-low)] p-6 squircle flex flex-col gap-4">
-                    <label className="font-label text-[0.65rem] uppercase tracking-widest text-[var(--on-surface-variant)] block">
+                    <label className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] block">
                       Business Mileage
                     </label>
                     <input
@@ -951,7 +1030,7 @@ export default function LogPage() {
                             key={preset}
                             type="button"
                             onClick={() => setIncomeMileage(v => String((parseFloat(v) || 0) + preset))}
-                            className="px-3 py-1.5 rounded-full font-label text-[10px] uppercase tracking-[0.06rem] transition-colors"
+                            className="px-4 min-h-11 rounded-full font-label text-[11px] uppercase tracking-wider transition-colors"
                             style={{ backgroundColor: 'var(--surface-container-highest)', color: 'var(--on-surface-variant)' }}
                           >
                             +{preset}
@@ -962,20 +1041,20 @@ export default function LogPage() {
                     {ratePreview && (
                       <div className="grid grid-cols-3 gap-3 text-center p-4 squircle" style={{ backgroundColor: 'rgba(228,226,221,0.5)' }}>
                         <div>
-                          <p className="font-label text-[9px] uppercase tracking-wider text-[var(--on-surface-variant)] opacity-60">Fuel</p>
+                          <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Fuel</p>
                           <p className="text-sm font-bold text-[var(--primary)]">{formatCurrency(ratePreview.fuelCost)}</p>
-                          <p className="font-label text-[8px] text-[var(--on-surface-variant)] opacity-40 mt-0.5">
+                          <p className="font-label text-[11px] text-[var(--on-surface-variant)] mt-0.5">
                             {formatGasPrice(ratePreview.snapshot.gas_price)} · {formatMpg(ratePreview.snapshot.mpg)}
                           </p>
                         </div>
                         <div>
-                          <p className="font-label text-[9px] uppercase tracking-wider text-[var(--on-surface-variant)] opacity-60">Depreciation</p>
+                          <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Depreciation</p>
                           <p className="text-sm font-bold text-[var(--primary)]">
                             {ratePreview.snapshot.depreciation_per_mile > 0 ? formatCurrency(ratePreview.deprCost) : '—'}
                           </p>
                         </div>
                         <div>
-                          <p className="font-label text-[9px] uppercase tracking-wider text-[var(--on-surface-variant)] opacity-60">Total Est.</p>
+                          <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Total Est.</p>
                           <p className="text-sm font-black" style={{ color: 'var(--secondary)' }}>
                             {formatCurrency(calcMileagePreviewTotal(ratePreview.fuelCost, ratePreview.deprCost, ratePreview.snapshot.depreciation_per_mile))}
                           </p>
@@ -990,7 +1069,7 @@ export default function LogPage() {
                     style={{ backgroundColor: 'var(--secondary-container)' }}
                   >
                     <div className="relative z-10">
-                      <span className="font-label text-[0.6rem] uppercase tracking-widest text-[var(--on-secondary-fixed-variant)] opacity-80">
+                      <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-secondary-fixed-variant)] opacity-80">
                         IRS mileage rate
                       </span>
                       <h3 className="text-3xl font-headline font-black text-[var(--on-secondary-fixed)] mt-1">
@@ -1036,6 +1115,16 @@ export default function LogPage() {
           </div>
         </main>
       </div>
+
+      {showCalculator && (
+        <CalculatorModal
+          onClose={() => setShowCalculator(false)}
+          onUse={amount => {
+            if (tab === 'income') setIncomeAmount(amount); else setExpenseAmount(amount)
+            setErrors(v => ({ ...v, amount: undefined }))
+          }}
+        />
+      )}
     </div>
   )
 }

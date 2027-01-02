@@ -9,7 +9,7 @@ import { resetPassword, type ResetPasswordState } from './actions'
 const initialState: ResetPasswordState = { error: null, fieldErrors: {}, done: false }
 
 const inputClass =
-  'w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg px-3 py-2.5 text-sm text-[var(--on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--secondary)] transition-shadow'
+  'w-full bg-[var(--surface-container-highest)] border-none rounded-full px-5 py-3.5 text-base text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20'
 
 export default function ResetPasswordForm() {
   const [state, formAction, pending] = useActionState(resetPassword, initialState)
@@ -25,7 +25,7 @@ export default function ResetPasswordForm() {
   return (
     <form action={formAction} className="space-y-4" noValidate>
       <div>
-        <label htmlFor="password" className="block text-sm font-medium text-[var(--on-surface)] mb-1.5">
+        <label htmlFor="password" className="block font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-2">
           New password
         </label>
         <input
@@ -45,7 +45,7 @@ export default function ResetPasswordForm() {
       </div>
 
       <div>
-        <label htmlFor="confirm" className="block text-sm font-medium text-[var(--on-surface)] mb-1.5">
+        <label htmlFor="confirm" className="block font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-2">
           Confirm new password
         </label>
         <input
@@ -63,7 +63,7 @@ export default function ResetPasswordForm() {
       </div>
 
       {state.error && (
-        <p role="alert" className="text-sm text-[var(--expense)] bg-[var(--expense)]/10 rounded-lg px-3 py-2.5">
+        <p role="alert" className="text-sm text-[var(--expense)] bg-[var(--expense)]/10 rounded-3xl px-5 py-3">
           {state.error}
         </p>
       )}
@@ -71,7 +71,7 @@ export default function ResetPasswordForm() {
       <button
         type="submit"
         disabled={pending || state.done}
-        className="w-full mt-2 py-2.5 rounded-lg text-sm font-medium text-[var(--on-primary)] bg-[var(--primary)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity flex items-center justify-center gap-2"
+        className="w-full mt-2 min-h-12 rounded-full font-headline font-bold text-[var(--on-primary)] bg-[var(--primary)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity flex items-center justify-center gap-2"
       >
         {pending && <Loader2 className="w-4 h-4 animate-spin" />}
         Update password

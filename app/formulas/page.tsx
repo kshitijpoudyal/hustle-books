@@ -117,7 +117,7 @@ export default function FormulasPage() {
           </div>
           <div>
             <h1 className="font-headline font-black text-2xl text-[var(--primary)] tracking-tight">Formulas</h1>
-            <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)]">How your numbers are calculated</p>
+            <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">How your numbers are calculated</p>
           </div>
         </div>
 
@@ -207,7 +207,7 @@ export default function FormulasPage() {
           </div>
           <div>
             <h1 className="font-headline font-black text-5xl text-[var(--primary)] tracking-tight">Formulas</h1>
-            <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] mt-1">
+            <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-1">
               How every number in HustleBooks is calculated
             </p>
           </div>

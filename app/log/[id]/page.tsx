@@ -14,6 +14,8 @@ import { resolveSnapshot } from '@/lib/utils/rate-resolver'
 import { calcFuelCost, calcDepreciationCost, calcNetMargin, calcMileagePreviewTotal } from '@/lib/utils/calculations'
 import { formatCurrency } from '@/lib/utils/formatters'
 import { EXPENSE_CATEGORIES } from '@/lib/utils/constants'
+import FieldError from '@/components/shared/field-error'
+import { focusFirstInvalid } from '@/lib/utils/focus-invalid'
 import type { IncomeEntry, ExpenseEntry } from '@/lib/types'
 
 type EntryType = 'income' | 'expense'
@@ -57,6 +59,7 @@ export default function EditEntryPage() {
   const [entryType, setEntryType] = useState<EntryType | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [errors, setErrors] = useState<{ hustle?: string; amount?: string; date?: string }>({})
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -151,11 +154,21 @@ export default function EditEntryPage() {
   )
   const isReselling = selectedHustle?.category === 'reselling_and_flipping'
 
+  function validate(found: typeof errors) {
+    setErrors(found)
+    const ok = !Object.values(found).some(Boolean)
+    if (!ok) focusFirstInvalid()
+    return ok
+  }
+
   async function handleIncomeSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!incomeHustleId) { toast.error('Please select a hustle.'); return }
     const amount = parseFloat(incomeAmount)
-    if (!amount || amount <= 0) { toast.error('Please enter a valid amount.'); return }
+    if (!validate({
+      hustle: incomeHustleId ? undefined : 'Choose a hustle',
+      amount: amount > 0 ? undefined : 'Enter an amount above $0',
+      date: incomeDate ? undefined : 'Choose a date',
+    })) return
     setSubmitting(true)
     const miles = parseFloat(incomeMileage)
     const cogs = isReselling ? (parseFloat(incomeCogs) || null) : null
@@ -171,13 +184,16 @@ export default function EditEntryPage() {
       receipt_image_url: incomeReceiptUrl,
     })
     setSubmitting(false)
-    if (ok) { toast.success('Entry updated!'); router.push('/history') }
+    if (ok) { toast.success('Entry updated'); router.push('/history') }
   }
 
   async function handleExpenseSubmit(e: React.FormEvent) {
     e.preventDefault()
     const amount = parseFloat(expenseAmount)
-    if (!amount || amount <= 0) { toast.error('Please enter a valid amount.'); return }
+    if (!validate({
+      amount: amount > 0 ? undefined : 'Enter an amount above $0',
+      date: expenseDate ? undefined : 'Choose a date',
+    })) return
     setSubmitting(true)
     const ok = await updateExpense(id, {
       hustle_id: expenseHustleId || null,
@@ -189,7 +205,7 @@ export default function EditEntryPage() {
       receipt_image_url: expenseReceiptUrl,
     })
     setSubmitting(false)
-    if (ok) { toast.success('Entry updated!'); router.push('/history') }
+    if (ok) { toast.success('Entry updated'); router.push('/history') }
   }
 
   async function handleDelete() {
@@ -198,12 +214,12 @@ export default function EditEntryPage() {
     if (entryType === 'income') ok = await deleteIncome(id)
     else if (entryType === 'expense') ok = await deleteExpense(id)
     setDeleting(false)
-    if (ok) { toast.success('Entry deleted.'); router.push('/history') }
+    if (ok) { toast.success('Entry deleted'); router.push('/history') }
   }
 
   if (loading || hustlesLoading) return <LoadingSkeleton />
 
-  const labelCls = 'font-label text-[10px] font-semibold uppercase tracking-[0.1rem] text-[var(--on-surface-variant)] mb-2 block'
+  const labelCls = 'font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)] mb-2 block'
   const bareInput = 'bg-transparent w-full border-none p-0 focus:ring-0 focus:outline-none text-[var(--primary)] font-headline font-bold'
 
   return (
@@ -214,7 +230,7 @@ export default function EditEntryPage() {
         <div className="flex items-center justify-between mb-6">
           <button
             onClick={() => router.back()}
-            className="w-9 h-9 flex items-center justify-center rounded-full bg-[var(--surface-container-low)] text-[var(--on-surface-variant)] active:scale-95 transition-transform"
+            className="w-11 h-11 flex items-center justify-center rounded-full bg-[var(--surface-container-low)] text-[var(--on-surface-variant)] active:scale-95 transition-transform"
             aria-label="Go back"
           >
             <ArrowLeft size={18} />
@@ -225,7 +241,7 @@ export default function EditEntryPage() {
           <button
             type="button"
             onClick={() => setShowDeleteConfirm(true)}
-            className="w-9 h-9 flex items-center justify-center rounded-full bg-[var(--surface-container-low)] text-[var(--expense)] active:scale-95 transition-transform"
+            className="w-11 h-11 flex items-center justify-center rounded-full bg-[var(--surface-container-low)] text-[var(--expense)] active:scale-95 transition-transform"
             aria-label="Delete entry"
           >
             <Trash2 size={16} />
@@ -234,7 +250,7 @@ export default function EditEntryPage() {
 
         {/* ── INCOME FORM ── */}
         {entryType === 'income' && (
-          <form onSubmit={handleIncomeSubmit} className="space-y-4">
+          <form onSubmit={handleIncomeSubmit} noValidate className="space-y-4">
 
             {/* Hustle */}
             <div className="bg-[var(--surface-container-low)] squircle p-5">
@@ -242,8 +258,9 @@ export default function EditEntryPage() {
               <div className="relative flex items-center">
                 <select
                   value={incomeHustleId}
-                  onChange={e => setIncomeHustleId(e.target.value)}
-                  required
+                  onChange={e => { setIncomeHustleId(e.target.value); setErrors(v => ({ ...v, hustle: undefined })) }}
+                  aria-label="Hustle"
+                  aria-invalid={!!errors.hustle}
                   className={`${bareInput} pr-5 cursor-pointer appearance-none`}
                 >
                   <option value="">Select a hustle…</option>
@@ -253,6 +270,7 @@ export default function EditEntryPage() {
                 </select>
                 <span className="absolute right-0 text-[var(--on-surface-variant)]"><ChevronDown /></span>
               </div>
+              <FieldError message={errors.hustle} />
             </div>
 
             {/* Hero amount */}
@@ -270,11 +288,13 @@ export default function EditEntryPage() {
                   min="0"
                   placeholder="0.00"
                   value={incomeAmount}
-                  onChange={e => setIncomeAmount(e.target.value)}
-                  required
-                  className="bg-transparent text-5xl font-headline font-black text-[var(--primary)] text-center w-full border-none focus:ring-0 focus:outline-none p-0 placeholder:text-[var(--primary)]/20"
+                  onChange={e => { setIncomeAmount(e.target.value); setErrors(v => ({ ...v, amount: undefined })) }}
+                  aria-label="Amount"
+                  aria-invalid={!!errors.amount}
+                  className="bg-transparent text-5xl font-headline font-black text-[var(--primary)] text-center w-full border-none focus:ring-0 focus:outline-none p-0 placeholder:text-[var(--primary)]/50"
                 />
               </div>
+              <FieldError message={errors.amount} />
             </div>
 
             {/* Item Cost — reselling only */}
@@ -282,7 +302,7 @@ export default function EditEntryPage() {
               <div className="bg-[var(--surface-container-low)] squircle p-5">
                 <label className={labelCls}>Item Cost (What you paid)</label>
                 <div className="flex items-center gap-2">
-                  <span className="text-lg font-headline font-bold text-[var(--on-surface-variant)] opacity-50">$</span>
+                  <span className="text-lg font-headline font-bold text-[var(--on-surface-variant)] ">$</span>
                   <input
                     type="number"
                     inputMode="decimal"
@@ -296,9 +316,9 @@ export default function EditEntryPage() {
                 </div>
                 {parseFloat(incomeCogs) > 0 && parseFloat(incomeAmount) > 0 && (
                   <div className="mt-3 flex items-center gap-2">
-                    <span className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">Gross margin</span>
+                    <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Gross margin</span>
                     <span
-                      className="px-2.5 py-0.5 rounded-full font-label text-[10px] font-bold"
+                      className="px-2.5 py-0.5 rounded-full font-label text-[11px] font-bold"
                       style={{
                         backgroundColor: calcNetMargin(parseFloat(incomeAmount), parseFloat(incomeCogs)) >= 0
                           ? 'rgba(0,106,104,0.1)' : 'rgba(180,60,40,0.1)',
@@ -320,9 +340,11 @@ export default function EditEntryPage() {
                 type="date"
                 value={incomeDate}
                 onChange={e => setIncomeDate(e.target.value)}
-                required
+                aria-label="Date"
+                aria-invalid={!!errors.date}
                 className={bareInput}
               />
+              <FieldError message={errors.date} />
             </div>
 
             {/* Mileage */}
@@ -345,11 +367,11 @@ export default function EditEntryPage() {
                   style={{ backgroundColor: 'rgba(228,226,221,0.5)', border: '1px solid rgba(196,198,207,0.15)' }}
                 >
                   <div className="flex justify-between items-center mb-3">
-                    <span className="font-label text-[9px] uppercase tracking-wider text-[var(--on-surface-variant)]">
+                    <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
                       Estimated trip cost
                     </span>
                     <span
-                      className="px-2 py-0.5 rounded-full font-label text-[9px] font-bold"
+                      className="px-2 py-0.5 rounded-full font-label text-[11px] font-bold"
                       style={{ backgroundColor: 'rgba(0,106,104,0.1)', color: 'var(--secondary)' }}
                     >
                       RECALCULATED ON SAVE
@@ -357,17 +379,17 @@ export default function EditEntryPage() {
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div>
-                      <p className="font-label text-[10px] text-[var(--on-surface-variant)] opacity-60">FUEL</p>
+                      <p className="font-label text-[11px] text-[var(--on-surface-variant)] ">FUEL</p>
                       <p className="text-xs font-bold text-[var(--primary)]">{formatCurrency(ratePreview.fuelCost)}</p>
                     </div>
                     <div>
-                      <p className="font-label text-[10px] text-[var(--on-surface-variant)] opacity-60">DEPRECIATION</p>
+                      <p className="font-label text-[11px] text-[var(--on-surface-variant)] ">DEPRECIATION</p>
                       <p className="text-xs font-bold text-[var(--primary)]">
                         {ratePreview.snapshot.depreciation_per_mile > 0 ? formatCurrency(ratePreview.deprCost) : '—'}
                       </p>
                     </div>
                     <div style={{ borderLeft: '1px solid rgba(196,198,207,0.2)' }}>
-                      <p className="font-label text-[10px] text-[var(--on-surface-variant)] opacity-60">TOTAL</p>
+                      <p className="font-label text-[11px] text-[var(--on-surface-variant)] ">TOTAL</p>
                       <p className="text-xs font-black" style={{ color: 'var(--secondary)' }}>
                         {formatCurrency(calcMileagePreviewTotal(ratePreview.fuelCost, ratePreview.deprCost, ratePreview.snapshot.depreciation_per_mile))}
                       </p>
@@ -377,8 +399,8 @@ export default function EditEntryPage() {
               )}
 
               <div className="mt-3 flex items-center gap-1.5">
-                <Lock size={10} className="text-[var(--on-surface-variant)] opacity-50" />
-                <p className="font-label text-[8px] uppercase tracking-wider text-[var(--on-surface-variant)] opacity-50">
+                <Lock size={10} className="text-[var(--on-surface-variant)] " />
+                <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
                   Changing the date or mileage updates the trip cost using that date&apos;s rates
                 </p>
               </div>
@@ -403,14 +425,14 @@ export default function EditEntryPage() {
             <div className="flex justify-between items-center bg-[var(--surface-container-low)] squircle p-5">
               <div>
                 <label className={`${labelCls} mb-0.5`}>Taxable Income</label>
-                <p className="text-xs text-[var(--on-surface-variant)]/60 font-medium">Set aside tax on this income</p>
+                <p className="text-xs text-[var(--on-surface-variant)] font-medium">Set aside tax on this income</p>
               </div>
               <button
                 type="button"
                 role="switch"
                 aria-checked={incomeTaxable}
                 onClick={() => setIncomeTaxable(v => !v)}
-                className="w-12 h-6 rounded-full relative transition-colors duration-300 flex-shrink-0"
+                className="w-12 h-6 rounded-full relative before:absolute before:-inset-2.5 transition-colors duration-300 flex-shrink-0"
                 style={{ backgroundColor: incomeTaxable ? 'var(--primary)' : 'var(--surface-container-high)' }}
               >
                 <span
@@ -427,14 +449,14 @@ export default function EditEntryPage() {
               className="w-full py-5 squircle text-white font-headline font-bold text-lg shadow-[0_32px_64px_rgba(2,36,72,0.15)] active:scale-[0.98] transition-transform duration-200 flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
               style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
             >
-              {submitting ? <><Loader2 className="w-5 h-5 animate-spin" /> Saving…</> : 'Save Changes'}
+              {submitting ? <><Loader2 className="w-5 h-5 animate-spin" /> Saving…</> : 'Save changes'}
             </button>
           </form>
         )}
 
         {/* ── EXPENSE FORM ── */}
         {entryType === 'expense' && (
-          <form onSubmit={handleExpenseSubmit} className="space-y-4">
+          <form onSubmit={handleExpenseSubmit} noValidate className="space-y-4">
 
             {/* Hustle */}
             <div className="bg-[var(--surface-container-low)] squircle p-5">
@@ -469,11 +491,13 @@ export default function EditEntryPage() {
                   min="0"
                   placeholder="0.00"
                   value={expenseAmount}
-                  onChange={e => setExpenseAmount(e.target.value)}
-                  required
-                  className="bg-transparent text-5xl font-headline font-black text-[var(--primary)] text-center w-full border-none focus:ring-0 focus:outline-none p-0 placeholder:text-[var(--primary)]/20"
+                  onChange={e => { setExpenseAmount(e.target.value); setErrors(v => ({ ...v, amount: undefined })) }}
+                  aria-label="Amount"
+                  aria-invalid={!!errors.amount}
+                  className="bg-transparent text-5xl font-headline font-black text-[var(--primary)] text-center w-full border-none focus:ring-0 focus:outline-none p-0 placeholder:text-[var(--primary)]/50"
                 />
               </div>
+              <FieldError message={errors.amount} />
             </div>
 
             {/* Category */}
@@ -501,9 +525,11 @@ export default function EditEntryPage() {
                 type="date"
                 value={expenseDate}
                 onChange={e => setExpenseDate(e.target.value)}
-                required
+                aria-label="Date"
+                aria-invalid={!!errors.date}
                 className={bareInput}
               />
+              <FieldError message={errors.date} />
             </div>
 
             {/* Notes */}
@@ -525,14 +551,14 @@ export default function EditEntryPage() {
             <div className="flex justify-between items-center bg-[var(--surface-container-low)] squircle p-5">
               <div>
                 <label className={`${labelCls} mb-0.5`}>Recurring</label>
-                <p className="text-xs text-[var(--on-surface-variant)]/60 font-medium">Repeats monthly</p>
+                <p className="text-xs text-[var(--on-surface-variant)] font-medium">Repeats monthly</p>
               </div>
               <button
                 type="button"
                 role="switch"
                 aria-checked={expenseRecurring}
                 onClick={() => setExpenseRecurring(v => !v)}
-                className="w-12 h-6 rounded-full relative transition-colors duration-300 flex-shrink-0"
+                className="w-12 h-6 rounded-full relative before:absolute before:-inset-2.5 transition-colors duration-300 flex-shrink-0"
                 style={{ backgroundColor: expenseRecurring ? 'var(--primary)' : 'var(--surface-container-high)' }}
               >
                 <span
@@ -549,7 +575,7 @@ export default function EditEntryPage() {
               className="w-full py-5 squircle text-white font-headline font-bold text-lg shadow-[0_32px_64px_rgba(2,36,72,0.15)] active:scale-[0.98] transition-transform duration-200 flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
               style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
             >
-              {submitting ? <><Loader2 className="w-5 h-5 animate-spin" /> Saving…</> : 'Save Changes'}
+              {submitting ? <><Loader2 className="w-5 h-5 animate-spin" /> Saving…</> : 'Save changes'}
             </button>
           </form>
         )}
@@ -561,7 +587,7 @@ export default function EditEntryPage() {
             style={{ backgroundColor: 'rgba(2,36,72,0.4)', backdropFilter: 'blur(4px)' }}
           >
             <div
-              className="w-full max-w-lg mx-auto squircle p-6 mb-6 mx-4 space-y-4"
+              className="w-full max-w-lg squircle p-6 mb-6 mx-4 space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-200"
               style={{ backgroundColor: 'var(--surface-container-lowest)' }}
             >
               <div className="flex items-start gap-3">
@@ -582,7 +608,7 @@ export default function EditEntryPage() {
                 <button
                   type="button"
                   onClick={() => setShowDeleteConfirm(false)}
-                  className="flex-1 py-4 squircle font-label text-[10px] font-semibold uppercase tracking-[0.1rem] text-[var(--on-surface-variant)]"
+                  className="flex-1 py-4 squircle font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]"
                   style={{ backgroundColor: 'var(--surface-container-high)' }}
                 >
                   Cancel
@@ -591,7 +617,7 @@ export default function EditEntryPage() {
                   type="button"
                   onClick={handleDelete}
                   disabled={deleting}
-                  className="flex-1 py-4 squircle font-label text-[10px] font-semibold uppercase tracking-[0.1rem] text-white flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="flex-1 py-4 squircle font-label text-[11px] font-semibold uppercase tracking-wider text-white flex items-center justify-center gap-2 disabled:opacity-50"
                   style={{ backgroundColor: 'var(--expense)' }}
                 >
                   {deleting ? <><Loader2 size={13} className="animate-spin" /> Deleting…</> : <><Trash2 size={13} /> Delete entry</>}
