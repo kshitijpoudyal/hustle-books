@@ -15,6 +15,8 @@ export interface Profile {
     goal_animations: boolean
     /** Set to true once the user completes or dismisses the onboarding wizard */
     onboarding_complete?: boolean
+    /** First YYYY-MM-DD date on which a ride's full car cost counts against profit. See RIDE_COSTS_DEFAULT_START. */
+    ride_costs_from?: string
     vehicle: {
       year: number | null
       make_model: string | null
@@ -45,6 +47,8 @@ export interface RateSnapshot {
   irs_rate: number
   tax_rate: number
   depreciation_per_mile: number
+  /** Oil, tires and repairs per mile. 0 means not set. */
+  upkeep_per_mile: number
   effective_date: string // ISO date string YYYY-MM-DD
   is_locked: boolean
   notes: string | null
@@ -70,6 +74,9 @@ export interface IncomeEntry {
   hustle_id: string
   amount: number
   description: string | null
+  /** The ride this payment came from. Its miles and costs are on the trip. */
+  trip_id?: string | null
+  // Before rides had their own table, miles and costs were saved here. Read them through withOldRides() only.
   mileage: number | null
   rate_snapshot_id: string | null
   fuel_cost_at_log: number | null
@@ -83,6 +90,42 @@ export interface IncomeEntry {
   // Joined fields
   hustle?: Hustle
   rate_snapshot?: RateSnapshot
+}
+
+/** One ride. Costs are worked out when it is saved and never recalculated. null means never known. */
+export interface Trip {
+  id: string
+  user_id: string
+  hustle_id: string
+  date: string
+  miles: number
+  odometer_start: number | null
+  odometer_end: number | null
+  tolls_parking: number
+  purpose: string | null
+  /** estimate: a yearly figure from a delivery app, not a mileage log */
+  source: 'logged' | 'copied' | 'estimate'
+  gas_cost: number | null
+  wear_cost: number | null
+  upkeep_cost: number | null
+  rate_snapshot_id: string | null
+  created_at: string
+  updated_at: string
+  // Joined fields
+  hustle?: Hustle
+}
+
+/** Figures a tax return needs that are not in any single entry. */
+export interface TaxYear {
+  year: number
+  odometer_start: number | null
+  odometer_end: number | null
+  /** The day the car was first used for work */
+  vehicle_in_service: string | null
+  commuting_miles: number | null
+  platform_hustle_id: string | null
+  form_1099_amount: number | null
+  platform_miles: number | null
 }
 
 export interface ExpenseEntry {
@@ -102,7 +145,8 @@ export interface ExpenseEntry {
 }
 
 export type TransactionEntry =
-  | (IncomeEntry & { entry_type: 'income' })
+  | (IncomeEntry & { entry_type: 'income'; trip?: Trip | null })
+  | (Trip & { entry_type: 'trip' })
   | (ExpenseEntry & { entry_type: 'expense' })
 
 export interface Goal {

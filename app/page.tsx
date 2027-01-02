@@ -23,19 +23,14 @@ export default function DashboardPage() {
   const [drillKey, setDrillKey] = useState<DrillKey | null>(null)
 
   const {
-    totalIncome,
-    totalExpenses,
-    totalCogs,
-    netProfit,
-    taxSetAside,
-    taxableIncome,
-    totalDepreciation,
+    totals,
     weeklyBars,
     hustleStats,
     recentActivity,
     activeSnapshot,
     loading,
   } = useDashboard(period)
+  const { income: totalIncome, taxableIncome } = totals
 
   const { flag } = useFeatureFlags()
   const goalsEnabled = flag('GOAL_MILESTONES')
@@ -82,11 +77,7 @@ export default function DashboardPage() {
 
           {/* Stat Grid */}
           <StatCards
-            totalIncome={totalIncome}
-            totalExpenses={totalExpenses}
-            totalCogs={totalCogs}
-            netProfit={netProfit}
-            taxSetAside={taxSetAside}
+            totals={totals}
             loading={loading}
             onCardClick={statDrillEnabled ? (key) => setDrillKey(key as DrillKey) : undefined}
           />
@@ -94,9 +85,8 @@ export default function DashboardPage() {
           {/* Tax Reserve Card */}
           {taxReserveEnabled && (
             <TaxReserveCard
-              taxableIncome={taxableIncome}
+              totals={totals}
               nonTaxableIncome={nonTaxableIncome}
-              taxSetAside={taxSetAside}
               taxRate={taxRate}
               periodLabel={periodLabel}
               loading={loading}
@@ -160,20 +150,15 @@ export default function DashboardPage() {
         {/* 5× Stat Cards */}
         <section className="mb-8">
           <StatCards
-            totalIncome={totalIncome}
-            totalExpenses={totalExpenses}
-            totalCogs={totalCogs}
-            netProfit={netProfit}
-            taxSetAside={taxSetAside}
+            totals={totals}
             loading={loading}
             onCardClick={statDrillEnabled ? (key) => setDrillKey(key as DrillKey) : undefined}
           />
           {taxReserveEnabled && (
             <div className="mt-6">
               <TaxReserveCard
-                taxableIncome={taxableIncome}
+                totals={totals}
                 nonTaxableIncome={nonTaxableIncome}
-                taxSetAside={taxSetAside}
                 taxRate={taxRate}
                 periodLabel={periodLabel}
                 loading={loading}
@@ -297,13 +282,7 @@ export default function DashboardPage() {
           drillKey={drillKey}
           onClose={() => setDrillKey(null)}
           periodLabel={periodLabel}
-          totalIncome={totalIncome}
-          totalExpenses={totalExpenses}
-          totalCogs={totalCogs}
-          totalDepreciation={totalDepreciation}
-          netProfit={netProfit}
-          taxSetAside={taxSetAside}
-          taxableIncome={taxableIncome}
+          totals={totals}
           taxRate={taxRate}
           hustleStats={hustleStats}
         />

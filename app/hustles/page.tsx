@@ -13,28 +13,29 @@ import { HUSTLE_COLORS, HUSTLE_ICONS, HUSTLE_CATEGORIES } from '@/lib/utils/cons
 import { HustleIcon } from '@/lib/utils/hustle-icons'
 import type { HustleCategory } from '@/lib/utils/constants'
 import { toast } from 'sonner'
-import type { Hustle, IncomeEntry, ExpenseEntry } from '@/lib/types'
+import { fetchTrips } from '@/lib/data/trips'
+import { withOldRides } from '@/lib/utils/rides'
+import type { Hustle, IncomeEntry, ExpenseEntry, Trip } from '@/lib/types'
 import { useFeatureFlags } from '@/lib/context/feature-flags-context'
 
 // ── Per-hustle profits ────────────────────────────────────────────────────────
 
-type HustleIncomeRow = Pick<IncomeEntry, 'hustle_id' | 'amount' | 'is_taxable' | 'cogs' | 'depreciation_cost_at_log' | 'mileage'>
-type HustleExpenseRow = Pick<ExpenseEntry, 'hustle_id' | 'amount'>
-
 function useAllTimeProfits(hustleIds: string[]): { profits: Record<string, ProfitSummary>; loading: boolean } {
   const { profitSettings, loading: settingsLoading } = useProfitSettings()
-  const [rows, setRows] = useState<{ income: HustleIncomeRow[]; expenses: HustleExpenseRow[] }>({ income: [], expenses: [] })
+  const [rows, setRows] = useState<{ income: IncomeEntry[]; expenses: ExpenseEntry[]; rides: Trip[] }>({ income: [], expenses: [], rides: [] })
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (hustleIds.length === 0) { setLoading(false); return }
     async function load() {
       const supabase = createClient()
-      const [incRes, expRes] = await Promise.all([
-        supabase.from('income').select('hustle_id, amount, is_taxable, cogs, depreciation_cost_at_log, mileage').in('hustle_id', hustleIds),
-        supabase.from('expenses').select('hustle_id, amount').in('hustle_id', hustleIds),
+      const [incRes, expRes, trips] = await Promise.all([
+        supabase.from('income').select('*').in('hustle_id', hustleIds),
+        supabase.from('expenses').select('*').in('hustle_id', hustleIds),
+        fetchTrips(),
       ])
-      setRows({ income: (incRes.data ?? []) as HustleIncomeRow[], expenses: (expRes.data ?? []) as HustleExpenseRow[] })
+      const income = (incRes.data ?? []) as IncomeEntry[]
+      setRows({ income, expenses: (expRes.data ?? []) as ExpenseEntry[], rides: withOldRides(trips, income) })
       setLoading(false)
     }
     load()
@@ -43,6 +44,7 @@ function useAllTimeProfits(hustleIds: string[]): { profits: Record<string, Profi
   const profits = useMemo(() => Object.fromEntries(hustleIds.map(id => [id, summarizeProfit(
     rows.income.filter(r => r.hustle_id === id),
     rows.expenses.filter(r => r.hustle_id === id),
+    rows.rides.filter(r => r.hustle_id === id),
     profitSettings
   )])), [hustleIds, rows, profitSettings])
 
@@ -646,7 +648,7 @@ export default function HustlesPage() {
                 if (!hustle) return null
                 const p = profits[id]
                 const income = p?.income ?? 0
-                const expenses = (p?.expenses ?? 0) + (p?.cogs ?? 0)
+                const expenses = (p?.expenses ?? 0) + (p?.cogs ?? 0) + (p?.carCosts.total ?? 0)
                 const profit = p?.netProfit ?? 0
                 const costRatio = income > 0 ? Math.round((expenses / income) * 100) : null
 
@@ -681,7 +683,7 @@ export default function HustlesPage() {
                       {/* Expenses */}
                       <div>
                         <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-0.5">
-                          Expenses + goods
+                          All costs
                         </p>
                         <p className="font-label font-bold text-sm" style={{ color: 'var(--expense)' }}>
                           {formatCurrency(expenses)}

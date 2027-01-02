@@ -3,13 +3,14 @@
 import { useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowUp, ArrowDown, RefreshCw, Pencil, Trash2 } from 'lucide-react'
+import { ArrowUp, ArrowDown, Car, RefreshCw, Pencil, Trash2 } from 'lucide-react'
 import { formatCurrency, formatDate, formatMileage, isCurrentYear } from '@/lib/utils/formatters'
-import { calcNetMargin } from '@/lib/utils/calculations'
+import { calcCountedRideCosts, calcNetMargin, isRecordOnlyExpense } from '@/lib/utils/calculations'
 import { EXPENSE_CATEGORIES } from '@/lib/utils/constants'
+import { useUserSettings } from '@/lib/context/user-settings-context'
 import { useFeatureFlags } from '@/lib/context/feature-flags-context'
 import { animateSpring, projectMomentum, rubberband } from '@/lib/utils/spring'
-import type { TransactionEntry, IncomeEntry, ExpenseEntry } from '@/lib/types'
+import type { TransactionEntry, ExpenseEntry } from '@/lib/types'
 
 export type TransactionRowVariant = 'simple' | 'detailed' | 'hustle'
 
@@ -21,48 +22,68 @@ export interface TransactionRowProps {
   onDelete?: () => void
 }
 
-type Inc = IncomeEntry & { entry_type: 'income' }
 type Exp = ExpenseEntry & { entry_type: 'expense' }
 
-function getMeta(inc: Inc | null, variant: TransactionRowVariant): string {
-  if (variant === 'simple' || !inc) return ''
-  if (inc.mileage) {
-    const fuel = inc.fuel_cost_at_log ?? 0
-    const depr = inc.depreciation_cost_at_log ?? 0
-    const net = Number(inc.amount) - fuel - depr
-    let m = formatMileage(inc.mileage)
-    if (depr > 0) m += ` · ${formatCurrency(depr)} depreciation`
-    m += ` · ~${formatCurrency(net)} net`
-    return m
+/** What a row shows, whichever kind of entry it is. */
+function useRow(entry: TransactionEntry, variant: TransactionRowVariant) {
+  const { rideCostsFrom, includeDeprInProfit } = useUserSettings()
+  const rule = { rideCostsFrom, includeDepreciation: includeDeprInProfit }
+  const exp = entry.entry_type === 'expense' ? (entry as Exp) : null
+  const categoryLabel = EXPENSE_CATEGORIES.find(c => c.value === exp?.category)?.label ?? 'Expense'
+
+  if (entry.entry_type === 'trip') {
+    const costs = calcCountedRideCosts(entry, rule).total
+    return {
+      exp, isIncome: false, recordOnly: false,
+      label: entry.purpose ?? (entry.source === 'estimate' ? 'Estimated miles' : 'Unpaid ride'),
+      kind: 'Ride', categoryLabel: entry.hustle?.name ?? 'Ride',
+      meta: variant === 'simple' ? '' : formatMileage(Number(entry.miles)),
+      amount: costs > 0 ? `−${formatCurrency(costs)}` : '—',
+    }
   }
-  if (inc.hustle?.category === 'reselling_and_flipping' && inc.cogs != null && inc.cogs > 0) {
-    return `Cost ${formatCurrency(inc.cogs)} · Net ${formatCurrency(calcNetMargin(Number(inc.amount), inc.cogs))}`
+  if (entry.entry_type === 'expense') {
+    const recordOnly = isRecordOnlyExpense(entry, rideCostsFrom)
+    return {
+      exp, isIncome: false, recordOnly,
+      label: entry.description ?? categoryLabel, kind: recordOnly ? 'Record' : 'Expense', categoryLabel,
+      meta: recordOnly && variant !== 'simple' ? 'Record only, covered by ride costs' : '',
+      amount: `${recordOnly ? '' : '−'}${formatCurrency(Number(entry.amount))}`,
+    }
   }
-  return ''
+
+  let meta = ''
+  if (variant !== 'simple') {
+    const { trip } = entry
+    const cogs = entry.hustle?.category === 'reselling_and_flipping' ? Number(entry.cogs ?? 0) : 0
+    if (trip) {
+      const costs = calcCountedRideCosts(trip, rule).total
+      meta = formatMileage(Number(trip.miles))
+      // Older rides only carry wear, so a net figure here would leave out their gas
+      if (trip.date >= rideCostsFrom) {
+        meta += ` · ${formatCurrency(costs)} car · ${formatCurrency(calcNetMargin(Number(entry.amount), costs + Number(entry.cogs ?? 0)))} net`
+      } else if (costs > 0) meta += ` · ${formatCurrency(costs)} wear`
+    } else if (cogs > 0) {
+      meta = `Cost ${formatCurrency(cogs)} · Net ${formatCurrency(calcNetMargin(Number(entry.amount), cogs))}`
+    }
+  }
+  return {
+    exp, isIncome: true, recordOnly: false, label: entry.description ?? 'Income', kind: 'Income',
+    categoryLabel: entry.hustle?.name ?? 'Income', meta, amount: `+${formatCurrency(Number(entry.amount))}`,
+  }
 }
 
 // ── Mobile ─────────────────────────────────────────────────────────────────
 
 export function MobileTransactionRow({ entry, variant = 'detailed', onDelete }: TransactionRowProps) {
-  const isIncome = entry.entry_type === 'income'
-  const inc = isIncome ? (entry as Inc) : null
-  const exp = !isIncome ? (entry as Exp) : null
+  const { exp, isIncome, recordOnly, label, kind, categoryLabel, meta, amount } = useRow(entry, variant)
   const { flag } = useFeatureFlags()
   const swipeEnabled = flag('SWIPE_ACTIONS') && !!onDelete
   const hustleColorBadgesEnabled = flag('HUSTLE_COLOR_BADGES')
   const router = useRouter()
 
-
-  const label = entry.description
-    ?? (isIncome ? 'Income' : EXPENSE_CATEGORIES.find(c => c.value === exp?.category)?.label ?? 'Expense')
-
-  const categoryText = (variant === 'simple' || variant === 'hustle')
-    ? null
-    : isIncome
-      ? (inc?.hustle?.name ?? null)
-      : (EXPENSE_CATEGORIES.find(c => c.value === exp?.category)?.label ?? 'Expense')
-
-  const meta = getMeta(inc, variant)
+  const categoryText = variant === 'detailed' ? categoryLabel : null
+  const amountColor = isIncome ? 'var(--secondary)' : recordOnly ? 'var(--on-surface-variant)' : 'var(--expense)'
+  const hustle = entry.entry_type === 'expense' ? undefined : entry.hustle
 
   const rowContent = (
     <>
@@ -75,6 +96,8 @@ export function MobileTransactionRow({ entry, variant = 'detailed', onDelete }: 
       >
         {isIncome
           ? <ArrowUp className="w-4 h-4" strokeWidth={2} />
+          : entry.entry_type === 'trip'
+          ? <Car className="w-4 h-4" strokeWidth={1.5} />
           : exp?.is_recurring
             ? <RefreshCw className="w-3.5 h-3.5" strokeWidth={2} />
             : <ArrowDown className="w-4 h-4" strokeWidth={2} />}
@@ -83,8 +106,8 @@ export function MobileTransactionRow({ entry, variant = 'detailed', onDelete }: 
       <div className="flex-1 min-w-0">
         <p className="font-headline font-bold text-[var(--on-surface)] truncate text-sm">{label}</p>
         <div className="flex items-center gap-1.5 mt-0.5">
-          {hustleColorBadgesEnabled && isIncome && inc?.hustle?.color && categoryText && (
-            <span className="w-2 h-2 rounded-full flex-shrink-0 inline-block" style={{ backgroundColor: inc.hustle.color }} />
+          {hustleColorBadgesEnabled && hustle?.color && categoryText && (
+            <span className="w-2 h-2 rounded-full flex-shrink-0 inline-block" style={{ backgroundColor: hustle.color }} />
           )}
           <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
             {categoryText ? `${categoryText} · ` : ''}{formatDate(entry.date, 'short')}
@@ -100,15 +123,15 @@ export function MobileTransactionRow({ entry, variant = 'detailed', onDelete }: 
       <div className="flex-shrink-0 text-right">
         <p
           className="font-headline font-bold text-sm tabular-nums"
-          style={{ color: isIncome ? 'var(--secondary)' : 'var(--expense)' }}
+          style={{ color: amountColor }}
         >
-          {isIncome ? '+' : '−'}{formatCurrency(Number(entry.amount))}
+          {amount}
         </p>
         <p
           className="font-label text-[11px] uppercase tracking-wider mt-0.5"
-          style={{ color: isIncome ? 'var(--secondary)' : 'var(--expense)' }}
+          style={{ color: amountColor }}
         >
-          {isIncome ? 'Income' : 'Expense'}
+          {kind}
         </p>
       </div>
     </>
@@ -277,27 +300,13 @@ function SwipeReveal({ width, onTap, actions, children }: {
 // ── Desktop ────────────────────────────────────────────────────────────────
 
 export function DesktopTransactionRow({ entry, variant = 'detailed' }: TransactionRowProps) {
-  const isIncome = entry.entry_type === 'income'
-  const inc = isIncome ? (entry as Inc) : null
-  const exp = !isIncome ? (entry as Exp) : null
-
-  const label = entry.description
-    ?? (isIncome ? 'Income' : EXPENSE_CATEGORIES.find(c => c.value === exp?.category)?.label ?? 'Expense')
-
-  // category column: hidden in simple and hustle variants
-  const category = (variant === 'simple' || variant === 'hustle')
-    ? null
-    : isIncome
-      ? (inc?.hustle?.name ?? 'Income')
-      : (EXPENSE_CATEGORIES.find(c => c.value === exp?.category)?.label ?? 'Expense')
-
-  const color = inc?.hustle?.color ?? (isIncome ? 'var(--secondary)' : 'var(--expense)')
+  const { isIncome, recordOnly, label, categoryLabel, meta, amount } = useRow(entry, variant)
+  const amountColor = isIncome ? 'var(--secondary)' : recordOnly ? 'var(--on-surface-variant)' : 'var(--expense)'
+  const color = (entry.entry_type === 'expense' ? undefined : entry.hustle?.color) ?? amountColor
 
   const date = new Date(entry.date + 'T00:00:00')
   const dayNum = date.getDate()
   const monthShort = date.toLocaleString('en-US', { month: 'short' }).toUpperCase()
-
-  const meta = getMeta(inc, variant)
 
   return (
     <Link
@@ -321,9 +330,7 @@ export function DesktopTransactionRow({ entry, variant = 'detailed' }: Transacti
       {/* Category column — detailed only */}
       {variant === 'detailed' && (
         <div className="w-28 flex-shrink-0 min-w-0">
-          {category && (
-            <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] truncate">{category}</p>
-          )}
+          <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] truncate">{categoryLabel}</p>
         </div>
       )}
 
@@ -339,9 +346,9 @@ export function DesktopTransactionRow({ entry, variant = 'detailed' }: Transacti
       <div className="flex-shrink-0 text-right">
         <p
           className="font-headline font-bold text-sm tabular-nums"
-          style={{ color: isIncome ? 'var(--secondary)' : 'var(--expense)' }}
+          style={{ color: amountColor }}
         >
-          {isIncome ? '+' : '−'}{formatCurrency(Number(entry.amount))}
+          {amount}
         </p>
       </div>
     </Link>

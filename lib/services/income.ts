@@ -1,123 +1,175 @@
-import { fetchIncome, insertIncome, updateIncome, deleteIncome } from '@/lib/data/income'
+import { fetchIncome, fetchIncomeEntry, saveIncome, updateIncome, deleteIncome } from '@/lib/data/income'
+import { fetchTrip, saveTrip, deleteTrip, countTripPayments } from '@/lib/data/trips'
 import { fetchRateSnapshots } from '@/lib/data/rates'
 import { getAuthUserId } from '@/lib/data/auth'
 import { removeReceipt, removeReplacedReceipt } from '@/lib/services/receipts'
 import { resolveSnapshot } from '@/lib/utils/rate-resolver'
-import { calcFuelCost, calcDepreciationCost, calcMileageDeduction } from '@/lib/utils/calculations'
-import type { IncomeEntry, RateSnapshot } from '@/lib/types'
+import { calcRideCosts } from '@/lib/utils/calculations'
+import { oldRide } from '@/lib/utils/rides'
+import type { RideCosts } from '@/lib/utils/calculations'
+import type { IncomeEntry, Trip } from '@/lib/types'
 import type { IncomeFilters } from '@/lib/data/income'
 
 export type { IncomeFilters }
+
+type Result = { ok: true } | { ok: false; error: string }
+
+const SIGNED_OUT = "You've been signed out. Sign in again."
 
 export async function getIncome(filters?: IncomeFilters): Promise<IncomeEntry[]> {
   return fetchIncome(filters)
 }
 
-export interface CreateIncomeInput {
+export interface RideInput {
+  miles: number
+  odometer_start: number | null
+  odometer_end: number | null
+  tolls_parking: number
+}
+
+/** What the Log and edit forms hold: a payment, a ride, or both. */
+export interface EntryInput {
   hustle_id: string
-  amount: number
-  description?: string
-  mileage?: number
-  cogs?: number
   date: string
-  mileage_method: 'actual' | 'irs'
-  is_taxable?: boolean
-  receipt_image_url?: string | null
+  description: string | null
+  /** null for a ride that paid nothing */
+  payment: { amount: number; cogs: number | null; is_taxable: boolean; receipt_image_url: string | null } | null
+  ride: RideInput | null
 }
 
-/** Resolves the correct rate snapshot for the entry's date and bakes in fuel/depreciation costs. */
-async function resolveCosts(
-  mileage: number | undefined,
-  date: string,
-  mileageMethod: 'actual' | 'irs'
-): Promise<{ rate_snapshot_id: string | null; fuel_cost_at_log: number | null; depreciation_cost_at_log: number | null }> {
-  const snaps = await fetchRateSnapshots()
-  const snapshot = resolveSnapshot(snaps as RateSnapshot[], new Date(date + 'T00:00:00'))
-
-  if (!snapshot) return { rate_snapshot_id: null, fuel_cost_at_log: null, depreciation_cost_at_log: null }
-
-  if (!mileage) return { rate_snapshot_id: snapshot.id, fuel_cost_at_log: null, depreciation_cost_at_log: null }
-
-  const fuel_cost_at_log = mileageMethod === 'irs'
-    ? calcMileageDeduction(mileage, snapshot)
-    : calcFuelCost(mileage, snapshot)
-  const depreciation_cost_at_log = calcDepreciationCost(mileage, snapshot)
-
-  return { rate_snapshot_id: snapshot.id, fuel_cost_at_log, depreciation_cost_at_log }
+export interface Entry {
+  income: IncomeEntry | null
+  trip: Trip | null
 }
 
-export async function createIncome(
-  data: CreateIncomeInput
-): Promise<{ ok: true } | { ok: false; error: string }> {
+/** Finds an entry by the id in its link, which is the payment's or, for an unpaid ride, the ride's. */
+export async function getEntry(id: string): Promise<Entry | null> {
+  const income = await fetchIncomeEntry(id)
+  if (income) {
+    const linked = income.trip_id ? await fetchTrip(income.trip_id) : null
+    // Saving without the ride we failed to load would make a second one
+    if (income.trip_id && !linked) return null
+    return { income, trip: linked ?? oldRide(income) }
+  }
+  const trip = await fetchTrip(id)
+  return trip ? { income: null, trip } : null
+}
+
+/** Costs from the rates in force on the ride's date, worked out once when it is saved. */
+async function costRide(miles: number, date: string): Promise<RideCosts & { rate_snapshot_id: string | null }> {
+  const snapshot = resolveSnapshot(await fetchRateSnapshots(), date)
+  return { ...calcRideCosts(miles, snapshot), rate_snapshot_id: snapshot?.id ?? null }
+}
+
+/**
+ * Saved costs never change on their own. They are worked out again only when the miles or the
+ * date changed: with the ride's own rates for new miles, or with the new date's rates.
+ */
+async function recostRide(ride: RideInput, date: string, before: Trip): Promise<RideCosts & { rate_snapshot_id: string | null }> {
+  if (ride.miles === Number(before.miles) && date === before.date) {
+    const { gas_cost, wear_cost, upkeep_cost, rate_snapshot_id } = before
+    return { gas_cost, wear_cost, upkeep_cost, rate_snapshot_id }
+  }
+  if (date === before.date && before.rate_snapshot_id) {
+    const own = (await fetchRateSnapshots()).find(s => s.id === before.rate_snapshot_id)
+    if (own) return { ...calcRideCosts(ride.miles, own), rate_snapshot_id: own.id }
+  }
+  return costRide(ride.miles, date)
+}
+
+// Empties the old mileage columns too, or the ride would come back from them
+function clearedRide(income: IncomeEntry) {
+  return { mileage: null, fuel_cost_at_log: null, depreciation_cost_at_log: null, ...(income.trip_id && { trip_id: null }) }
+}
+
+/** `ids` are made by the form, so pressing Save again after a failure updates the same rows. */
+export async function createEntry(data: EntryInput, ids: { income: string; trip: string }): Promise<Result> {
   const userId = await getAuthUserId()
-  if (!userId) return { ok: false, error: "You've been signed out. Sign in again." }
+  if (!userId) return { ok: false, error: SIGNED_OUT }
+  const { payment, ride, ...shared } = data
 
-  const { rate_snapshot_id, fuel_cost_at_log, depreciation_cost_at_log } =
-    await resolveCosts(data.mileage, data.date, data.mileage_method)
-
-  const error = await insertIncome({
-    user_id: userId,
-    hustle_id: data.hustle_id,
-    amount: data.amount,
-    description: data.description ?? null,
-    mileage: data.mileage ?? null,
-    cogs: data.cogs ?? null,
-    date: data.date,
-    rate_snapshot_id,
-    fuel_cost_at_log,
-    depreciation_cost_at_log,
-    is_taxable: data.is_taxable ?? true,
-    receipt_image_url: data.receipt_image_url ?? null,
-  })
-
-  if (error) return { ok: false, error }
+  if (ride) {
+    const error = await saveTrip({
+      id: ids.trip, user_id: userId, hustle_id: shared.hustle_id, date: shared.date, purpose: shared.description,
+      source: 'logged', ...ride, ...await costRide(ride.miles, shared.date),
+    })
+    if (error) return { ok: false, error }
+  }
+  if (payment) {
+    const error = await saveIncome({ id: ids.income, user_id: userId, ...shared, ...payment, ...(ride && { trip_id: ids.trip }) })
+    if (error) {
+      if (ride) await deleteTrip(ids.trip) // don't leave half an entry behind
+      return { ok: false, error }
+    }
+  }
   return { ok: true }
 }
 
-export interface UpdateIncomeInput {
-  hustle_id?: string
-  amount?: number
-  description?: string | null
-  mileage?: number | null
-  cogs?: number | null
-  date?: string
-  mileage_method?: 'actual' | 'irs'
-  is_taxable?: boolean
-  receipt_image_url?: string | null
-}
+export async function editEntry(before: Entry, data: EntryInput, newIncomeId: string): Promise<Result> {
+  const userId = await getAuthUserId()
+  if (!userId) return { ok: false, error: SIGNED_OUT }
+  const { payment, ride, ...shared } = data
+  const { income, trip } = before
+  // An entry from before the trips table keeps its id for the ride, as the database copy does
+  const tripId = trip?.id ?? income?.id ?? crypto.randomUUID()
 
-export async function editIncome(
-  id: string,
-  data: UpdateIncomeInput,
-  currentEntry: IncomeEntry
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const payload: Record<string, unknown> = { ...data }
-  delete payload.mileage_method
-
-  const newDate = data.date ?? currentEntry.date
-  const newMileage = data.mileage !== undefined ? data.mileage : currentEntry.mileage
-  const method = data.mileage_method ?? 'actual'
-
-  if ((data.date || data.mileage !== undefined) && newMileage) {
-    const { rate_snapshot_id, fuel_cost_at_log, depreciation_cost_at_log } =
-      await resolveCosts(newMileage, newDate, method)
-    payload.rate_snapshot_id = rate_snapshot_id
-    payload.fuel_cost_at_log = fuel_cost_at_log
-    payload.depreciation_cost_at_log = depreciation_cost_at_log
-  } else if (data.mileage === null) {
-    payload.fuel_cost_at_log = null
-    payload.depreciation_cost_at_log = null
+  if (ride) {
+    const error = await saveTrip({
+      id: tripId, user_id: userId, hustle_id: shared.hustle_id, date: shared.date, purpose: shared.description,
+      source: trip?.source ?? 'logged', ...ride,
+      ...(trip ? await recostRide(ride, shared.date, trip) : await costRide(ride.miles, shared.date)),
+    })
+    if (error) return { ok: false, error }
   }
 
-  const error = await updateIncome(id, payload)
-  if (error) return { ok: false, error }
-  await removeReplacedReceipt(currentEntry.receipt_image_url, data.receipt_image_url)
+  if (payment) {
+    const link = ride ? { trip_id: tripId } : {}
+    const error = income
+      ? await updateIncome(income.id, { ...shared, ...payment, ...link, ...(trip && !ride && clearedRide(income)) })
+      : await saveIncome({ id: newIncomeId, user_id: userId, ...shared, ...payment, ...link })
+    if (error) return { ok: false, error }
+    await removeReplacedReceipt(income?.receipt_image_url, payment.receipt_image_url)
+  }
+
+  if (trip && !ride && (income?.trip_id || !income)) {
+    const error = await deleteUnlinkedTrip(trip.id)
+    if (error) return { ok: false, error }
+  }
   return { ok: true }
 }
 
-export async function removeIncome(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+/** Deletes a ride unless another payment still points to it. */
+async function deleteUnlinkedTrip(id: string): Promise<string | null> {
+  const payments = await countTripPayments(id)
+  if (payments === null) return "Couldn't delete the ride. Check your connection and try again."
+  return payments > 0 ? null : deleteTrip(id)
+}
+/** Deletes a payment and the ride it came from. */
+export async function removeIncome(id: string): Promise<Result> {
+  const entry = await fetchIncomeEntry(id)
   const { error, receipt } = await deleteIncome(id)
   if (error) return { ok: false, error }
   await removeReceipt(receipt)
+  if (entry?.trip_id && await deleteUnlinkedTrip(entry.trip_id)) {
+    return { ok: false, error: "The payment was deleted but its ride wasn't. Delete the ride from History." }
+  }
   return { ok: true }
+}
+
+/** Deletes a ride that no payment points to. */
+export async function removeTrip(id: string): Promise<Result> {
+  const error = await deleteTrip(id)
+  return error ? { ok: false, error } : { ok: true }
+}
+
+/** Saves a delivery app's yearly miles as one ride, for a year with no rides logged. */
+export async function saveMilesEstimate(year: number, hustleId: string, miles: number, id: string): Promise<Result> {
+  const userId = await getAuthUserId()
+  if (!userId) return { ok: false, error: SIGNED_OUT }
+  const date = `${year}-01-01`
+  const error = await saveTrip({
+    id, user_id: userId, hustle_id: hustleId, date, miles, odometer_start: null, odometer_end: null, tolls_parking: 0,
+    purpose: `${year} miles estimated by the delivery app`, source: 'estimate', ...await costRide(miles, date),
+  })
+  return error ? { ok: false, error } : { ok: true }
 }

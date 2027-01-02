@@ -1,7 +1,8 @@
 'use client'
 
-import { Sigma, TrendingUp, Building2, Fuel, Route, Car } from 'lucide-react'
+import { Sigma, TrendingUp, Building2, Route, Car, Wrench } from 'lucide-react'
 import { useUserSettings } from '@/lib/context/user-settings-context'
+import { formatDate } from '@/lib/utils/formatters'
 
 interface FormulaRowProps {
   symbol: string
@@ -84,222 +85,73 @@ function FormulaCard({ icon: Icon, title, formula, children, accent }: FormulaCa
   )
 }
 
-function Divider({ accent }: { accent?: boolean }) {
-  return (
-    <div
-      className="h-px"
-      style={{ backgroundColor: accent ? 'rgba(255,255,255,0.12)' : 'var(--surface-container-high)' }}
-    />
-  )
-}
-
 export default function FormulasPage() {
-  const { includeDeprInProfit, includeTaxInProfit } = useUserSettings()
-
-  // Build dynamic formula string based on active settings
-  const netProfitFormula = [
-    'Income',
-    '− Expenses',
-    includeTaxInProfit ? '− Tax Reserve' : null,
-    '− Cost of goods',
-    includeDeprInProfit ? '− Depreciation' : null,
-  ].filter(Boolean).join(' ')
+  const { includeDeprInProfit, includeTaxInProfit, rideCostsFrom } = useUserSettings()
+  const start = formatDate(rideCostsFrom)
+  const note = 'font-body text-xs leading-relaxed pt-1'
 
   return (
-    <div className="min-h-screen bg-[var(--background)]">
+    <div className="min-h-screen bg-[var(--background)] px-6 lg:px-8 mt-4 lg:mt-0 pb-32 lg:pb-16">
 
-      {/* ── Mobile ─────────────────────────────────────────────────────────── */}
-      <div className="lg:hidden pb-32 px-6 mt-4 space-y-6">
-
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[var(--surface-container-high)] flex items-center justify-center">
-            <Sigma className="w-5 h-5 text-[var(--primary)]" strokeWidth={1.5} />
-          </div>
-          <div>
-            <h1 className="font-headline font-black text-2xl text-[var(--primary)] tracking-tight">Formulas</h1>
-            <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">How your numbers are calculated</p>
-          </div>
+      <div className="flex items-center gap-3 lg:gap-4 lg:pt-10 mb-6 lg:mb-10">
+        <div className="w-10 h-10 lg:w-12 lg:h-12 rounded-2xl bg-[var(--surface-container-high)] flex items-center justify-center">
+          <Sigma className="w-5 h-5 lg:w-6 lg:h-6 text-[var(--primary)]" strokeWidth={1.5} />
         </div>
-
-        <FormulaCard icon={TrendingUp} title="Net Profit" formula={netProfitFormula} accent>
-          <FormulaRow symbol="+" label="Income" description="Total revenue logged across all income entries." tone="income" />
-          <Divider accent />
-          <FormulaRow symbol="−" label="Expenses" description="Logged business expenses (fuel, fees, supplies, etc.)." tone="expense" />
-          {includeTaxInProfit && (
-            <>
-              <Divider accent />
-              <FormulaRow symbol="−" label="Tax Reserve" description="Taxable income × your tax set-aside rate. Set aside, not sent." tone="expense" />
-            </>
-          )}
-          <Divider accent />
-          <FormulaRow symbol="−" label="Cost of goods" description="Cost of goods sold — what you paid for items you resold." tone="expense" />
-          {includeDeprInProfit && (
-            <>
-              <Divider accent />
-              <FormulaRow symbol="−" label="Depreciation" description="Vehicle wear saved when you log the trip (miles × $/mile). Optional." tone="expense" />
-            </>
-          )}
-          {(!includeTaxInProfit || !includeDeprInProfit) && (
-            <p className="font-body text-xs text-white/60 leading-relaxed pt-1">
-              {[
-                !includeTaxInProfit ? 'Tax reserve' : null,
-                !includeDeprInProfit ? 'Depreciation' : null,
-              ].filter(Boolean).join(' and ')} excluded per your Settings.
-            </p>
-          )}
-        </FormulaCard>
-
-        <FormulaCard icon={Building2} title="Tax Reserve" formula="Taxable Income × Tax Rate">
-          <FormulaRow symbol="×" label="Taxable Income" description="Only income entries marked 'Taxable Income'. Non-taxable entries are excluded." />
-          <Divider />
-          <FormulaRow symbol="×" label="Tax Rate" description="The share you choose to set aside, from your rates (e.g. 25%)." />
-          <p className="font-body text-xs text-[var(--on-surface-variant)] leading-relaxed pt-1">
-            This is money to <span className="font-semibold text-[var(--on-surface)]">set aside</span>, not an expense you log.{' '}
-            {includeTaxInProfit ? 'It reduces net profit to show what\'s truly yours to keep.' : 'Currently excluded from net profit — toggle in Settings → Profit.'}
-          </p>
-        </FormulaCard>
-
-        <FormulaCard icon={Fuel} title="Fuel Cost (Actual Method)" formula="(Miles ÷ MPG) × Gas Price">
-          <FormulaRow symbol="÷" label="Miles ÷ MPG" description="How many gallons the trip consumed based on your vehicle's fuel efficiency." />
-          <Divider />
-          <FormulaRow symbol="×" label="Gas Price" description="Price per gallon at the time of the entry, from your rates." />
-          <p className="font-body text-xs text-[var(--on-surface-variant)] leading-relaxed pt-1">
-            Saved when you log the trip. Changing rates later never affects past entries.
-          </p>
-        </FormulaCard>
-
-        <FormulaCard icon={Fuel} title="Fuel Cost (IRS Standard)" formula="Miles × IRS Mileage Rate">
-          <FormulaRow symbol="×" label="Miles" description="Business miles driven for the trip." />
-          <Divider />
-          <FormulaRow symbol="×" label="IRS Rate" description="The IRS standard mileage rate from your rates (e.g. $0.725/mile)." />
-          <p className="font-body text-xs text-[var(--on-surface-variant)] leading-relaxed pt-1">
-            Bundles fuel, wear, and maintenance into one rate.
-          </p>
-        </FormulaCard>
-
-        <FormulaCard icon={Route} title="Depreciation per Trip" formula="Miles × Depreciation per Mile">
-          <FormulaRow symbol="×" label="Miles" description="Business miles driven for the trip." />
-          <Divider />
-          <FormulaRow symbol="×" label="Depreciation per Mile" description="Your vehicle's wear rate in $/mile, set in your rates." />
-          <p className="font-body text-xs text-[var(--on-surface-variant)] leading-relaxed pt-1">
-            {includeDeprInProfit ? 'Subtracted from net profit.' : 'Currently excluded from net profit — toggle in Settings → Profit.'}{' '}
-            Zero by default — use the depreciation calculator in Settings to estimate your rate.
-          </p>
-        </FormulaCard>
-
-        <FormulaCard icon={Car} title="Depreciation per Mile (Helper)" formula="(Purchase Price − Salvage Value) ÷ Expected Total Miles">
-          <FormulaRow symbol="−" label="Purchase − Salvage" description="The vehicle's total value lost over its lifetime (straight-line method)." tone="expense" />
-          <Divider />
-          <FormulaRow symbol="÷" label="Expected Total Miles" description="How many total business miles you expect over the vehicle's life." />
-          <p className="font-body text-xs text-[var(--on-surface-variant)] leading-relaxed pt-1">
-            Use the Depreciation Calculator in Settings. Your rates only change when you save them.
-          </p>
-        </FormulaCard>
-
+        <div>
+          <h1 className="font-headline font-black text-2xl lg:text-5xl text-[var(--primary)] tracking-tight">Formulas</h1>
+          <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">How your numbers are calculated</p>
+        </div>
       </div>
 
-      {/* ── Desktop ─────────────────────────────────────────────────────────── */}
-      <div className="hidden lg:block px-8 pb-16">
-
-        <div className="flex items-center gap-4 pt-10 mb-10">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--surface-container-high)] flex items-center justify-center">
-            <Sigma className="w-6 h-6 text-[var(--primary)]" strokeWidth={1.5} />
-          </div>
-          <div>
-            <h1 className="font-headline font-black text-5xl text-[var(--primary)] tracking-tight">Formulas</h1>
-            <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-1">
-              How every number in HustleBooks is calculated
+      <div className="grid gap-6 lg:grid-cols-2 items-start">
+        <div className="lg:col-span-2">
+          <FormulaCard
+            icon={TrendingUp} title="Net Profit" accent
+            formula={`Income − Ride costs − Expenses − Cost of goods${includeTaxInProfit ? ' − Tax reserve' : ''}`}
+          >
+            <p className="font-body text-sm text-white/80 leading-relaxed">
+              Gas and car repair receipts dated {start} or later are records only, because each ride already includes them.
+              Before {start}, those receipts come off profit and rides only count wear. You can change the date in Settings.
             </p>
-          </div>
-        </div>
-
-        {/* Net Profit — full width */}
-        <div className="mb-6">
-          <FormulaCard icon={TrendingUp} title="Net Profit" formula={netProfitFormula} accent>
-            {(() => {
-              const cols = [
-                { symbol: '+', label: 'Income', desc: 'Total revenue across all logged income entries.', show: true },
-                { symbol: '−', label: 'Expenses', desc: 'All logged business expenses for the period.', show: true },
-                { symbol: '−', label: 'Tax Reserve', desc: 'Taxable income × your set-aside rate. Set aside, not spent.', show: includeTaxInProfit },
-                { symbol: '−', label: 'Cost of goods', desc: 'Cost of goods for reselling/flipping entries.', show: true },
-                { symbol: '−', label: 'Depreciation', desc: 'Vehicle wear saved when you log the trip. Optional.', show: includeDeprInProfit },
-              ].filter(c => c.show)
-              return (
-                <div className={`grid gap-6 grid-cols-${cols.length}`}>
-                  {cols.map(c => (
-                    <div key={c.label} className="space-y-1">
-                      <span className="font-headline font-black text-2xl text-white/90">{c.symbol}</span>
-                      <p className="font-headline font-bold text-sm text-white">{c.label}</p>
-                      <p className="font-body text-xs text-white/60 leading-relaxed">{c.desc}</p>
-                    </div>
-                  ))}
-                </div>
-              )
-            })()}
             {(!includeTaxInProfit || !includeDeprInProfit) && (
-              <p className="font-body text-xs text-white/50 leading-relaxed border-t border-white/10 pt-4">
-                {[
-                  !includeTaxInProfit ? 'Tax reserve' : null,
-                  !includeDeprInProfit ? 'Depreciation' : null,
-                ].filter(Boolean).join(' and ')} excluded per Settings → Profit.
+              <p className="font-body text-sm text-white/80 leading-relaxed">
+                {[!includeTaxInProfit && 'Tax reserve', !includeDeprInProfit && 'Wear'].filter(Boolean).join(' and ')} left out, as set in Settings.
               </p>
             )}
           </FormulaCard>
         </div>
 
-        {/* 2-col */}
-        <div className="grid grid-cols-2 gap-6 mb-6">
-          <FormulaCard icon={Building2} title="Tax Reserve" formula="Taxable Income × Tax Rate">
-            <FormulaRow symbol="×" label="Taxable Income" description="Only income entries marked 'Taxable Income'. Non-taxable entries are excluded." />
-            <Divider />
-            <FormulaRow symbol="×" label="Tax Rate" description="The share you choose to set aside, from your rates (e.g. 25%)." />
-            <p className="font-body text-xs text-[var(--on-surface-variant)] leading-relaxed pt-1">
-              This is money to <span className="font-semibold text-[var(--on-surface)]">set aside</span>, not an expense.{' '}
-              {includeTaxInProfit ? 'It reduces net profit to show what\'s truly yours to keep.' : 'Currently excluded from net profit — toggle in Settings → Profit.'}
-            </p>
-          </FormulaCard>
+        <FormulaCard icon={Car} title="Cost of a Ride" formula="Gas + Wear + Upkeep + Tolls">
+          <FormulaRow symbol="+" label="Gas" description="Miles ÷ miles per gallon × gas price." />
+          <FormulaRow symbol="+" label="Wear" description="Miles × your depreciation rate: the value the car loses." />
+          <FormulaRow symbol="+" label="Upkeep" description="Miles × your upkeep rate: oil, tires and repairs." />
+          <FormulaRow symbol="+" label="Tolls and parking" description="What you enter for the ride." />
+          <p className={`${note} text-[var(--on-surface-variant)]`}>
+            Uses your rates for the ride&apos;s date and is saved with the ride. New rates never change old rides.
+          </p>
+        </FormulaCard>
 
-          <FormulaCard icon={Car} title="Depreciation per Mile (Helper)" formula="(Purchase − Salvage) ÷ Expected Miles">
-            <FormulaRow symbol="−" label="Purchase − Salvage" description="Total value the vehicle loses over its lifetime." tone="expense" />
-            <Divider />
-            <FormulaRow symbol="÷" label="Expected Total Miles" description="Estimated business miles over the vehicle's full life." />
-            <p className="font-body text-xs text-[var(--on-surface-variant)] leading-relaxed pt-1">
-              Use the Depreciation Calculator in Settings. Your rates only change when you save them.
-            </p>
-          </FormulaCard>
-        </div>
+        <FormulaCard icon={Building2} title="Tax Reserve" formula="Taxable Profit × Tax Rate">
+          <FormulaRow symbol="+" label="Taxable income" description="Income marked taxable." />
+          <FormulaRow symbol="−" label="IRS mileage deduction" description="Miles × the IRS rate on each ride's date. It covers gas, wear and repairs, so their receipts aren't deducted again." />
+          <FormulaRow symbol="−" label="Tolls, other expenses and goods" description="Deducted on top of the mileage rate." />
+          <p className={`${note} text-[var(--on-surface-variant)]`}>
+            This is money to set aside, never below $0. {includeTaxInProfit ? 'It comes off net profit.' : 'It is left out of net profit, as set in Settings.'}
+          </p>
+        </FormulaCard>
 
-        {/* 3-col */}
-        <div className="grid grid-cols-3 gap-6">
-          <FormulaCard icon={Fuel} title="Fuel Cost (Actual)" formula="(Miles ÷ MPG) × Gas Price">
-            <FormulaRow symbol="÷" label="Miles ÷ MPG" description="Gallons consumed for the trip." />
-            <Divider />
-            <FormulaRow symbol="×" label="Gas Price" description="Per-gallon price from your rates." />
-            <p className="font-body text-xs text-[var(--on-surface-variant)] leading-relaxed pt-1">
-              Saved when you log the trip. Past entries are never recalculated.
-            </p>
-          </FormulaCard>
+        <FormulaCard icon={Route} title="Depreciation per Mile" formula="(Price − Resale Value) ÷ Total Miles">
+          <FormulaRow symbol="−" label="Price − resale value" description="What the car loses over its life." />
+          <FormulaRow symbol="÷" label="Total miles" description="All the miles you expect to drive it, personal ones included." />
+          <p className={`${note} text-[var(--on-surface-variant)]`}>
+            The calculator in Settings works this out. Your rates only change when you save them.
+          </p>
+        </FormulaCard>
 
-          <FormulaCard icon={Fuel} title="Fuel Cost (IRS Standard)" formula="Miles × IRS Mileage Rate">
-            <FormulaRow symbol="×" label="Miles" description="Business miles driven for the trip." />
-            <Divider />
-            <FormulaRow symbol="×" label="IRS Rate" description="Standard mileage rate from your rates." />
-            <p className="font-body text-xs text-[var(--on-surface-variant)] leading-relaxed pt-1">
-              Bundles fuel, wear, and maintenance into one flat rate.
-            </p>
-          </FormulaCard>
-
-          <FormulaCard icon={Route} title="Depreciation per Trip" formula="Miles × Depreciation per Mile">
-            <FormulaRow symbol="×" label="Miles" description="Business miles driven for the trip." />
-            <Divider />
-            <FormulaRow symbol="×" label="Depreciation per Mile" description="Your vehicle's wear rate from your rates." />
-            <p className="font-body text-xs text-[var(--on-surface-variant)] leading-relaxed pt-1">
-              {includeDeprInProfit ? 'Subtracted from net profit.' : 'Currently excluded from net profit — toggle in Settings → Profit.'}{' '}
-              Zero by default — work it out with the Depreciation Calculator in Settings.
-            </p>
-          </FormulaCard>
-        </div>
-
+        <FormulaCard icon={Wrench} title="Upkeep per Mile" formula="Yearly Repairs ÷ Yearly Miles">
+          <FormulaRow symbol="÷" label="Repairs ÷ miles" description="Oil, tires and repairs for a year, divided by every mile the car drove that year." />
+          <p className={`${note} text-[var(--on-surface-variant)]`}>Add it to your rates so each ride carries its share.</p>
+        </FormulaCard>
       </div>
     </div>
   )

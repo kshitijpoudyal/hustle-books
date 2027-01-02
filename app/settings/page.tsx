@@ -45,7 +45,7 @@ export default function SettingsPage() {
   const router = useRouter()
   const { profile, email, loading: profileLoading, updateProfile, signOut } = useProfile()
   const { activeSnapshot, loading: ratesLoading } = useRates()
-  const { includeDeprInProfit, includeTaxInProfit, showCalculatorFab, updateSettings } = useUserSettings()
+  const { includeDeprInProfit, includeTaxInProfit, showCalculatorFab, rideCostsFrom, updateSettings } = useUserSettings()
   const { isInternal } = useFeatureFlags()
   const { canInstall, installState, isInstalled, promptInstall } = usePWAInstall()
 
@@ -84,6 +84,29 @@ export default function SettingsPage() {
   async function handleToggleCalculatorFab(val: boolean) {
     await updateSettings({ show_calculator_fab: val })
   }
+
+  async function handleRideCostsFrom(date: string) {
+    if (!date) return
+    await updateSettings({ ride_costs_from: date })
+    toast.success('Start date saved')
+  }
+
+  const rideCostsField = (id: string) => (
+    <div>
+      <label htmlFor={id} className="font-headline font-bold text-[var(--primary)] block">Count full ride costs from</label>
+      <p className="font-body text-sm text-[var(--on-surface-variant)] mt-1 mb-3 leading-relaxed">
+        From this date, gas, wear, upkeep and tolls for each ride come off profit, and gas and car repair receipts are
+        records only. Before it, those receipts come off profit and rides only count wear.
+      </p>
+      <input
+        id={id}
+        type="date"
+        value={rideCostsFrom}
+        onChange={e => handleRideCostsFrom(e.target.value)}
+        className={`${roundInput} max-w-xs`}
+      />
+    </div>
+  )
 
   async function handleSaveName() {
     if (!fullName.trim()) return
@@ -383,6 +406,7 @@ export default function SettingsPage() {
                   />
                 </div>
               </button>
+              <div className="mt-6">{rideCostsField('ride-costs-from-m')}</div>
             </div>
           </section>
 
@@ -567,6 +591,7 @@ export default function SettingsPage() {
                           ? 'Not set'
                           : formatDepreciationRate(activeSnapshot.depreciation_per_mile),
                       },
+                      { label: 'Upkeep', value: formatDepreciationRate(Number(activeSnapshot.upkeep_per_mile ?? 0)) },
                     ].map((row, i, arr) => (
                       <div
                         key={row.label}
@@ -724,6 +749,7 @@ export default function SettingsPage() {
                 />
               </button>
             </div>
+            <div className="bg-[var(--surface-container-low)] squircle p-8 mt-8">{rideCostsField('ride-costs-from-d')}</div>
           </section>
 
           {/* Tools */}

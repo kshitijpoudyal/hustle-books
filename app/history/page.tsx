@@ -21,13 +21,14 @@ import { useProfitSettings } from '@/lib/hooks/use-profit-settings'
 import { summarizeProfit } from '@/lib/utils/calculations'
 import { MobileTransactionRow, DesktopTransactionRow, MobileTransactionRowSkeleton, DesktopTransactionRowSkeleton } from '@/components/transaction-row'
 import StatCard from '@/components/shared/stat-card'
-import type { IncomeEntry, ExpenseEntry } from '@/lib/types'
+import { useTrips } from '@/lib/hooks/use-trips'
+import { pairRides, withOldRides } from '@/lib/utils/rides'
+import { localDateStr as fmt } from '@/lib/utils/dates'
+import type { TransactionEntry } from '@/lib/types'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-type TaggedIncome = IncomeEntry & { entry_type: 'income' }
-type TaggedExpense = ExpenseEntry & { entry_type: 'expense' }
-type AnyEntry = TaggedIncome | TaggedExpense
+type AnyEntry = TransactionEntry
 
 type TabType = 'all' | 'income' | 'expenses'
 type DateRange = 'today' | 'week' | 'month' | 'year' | 'all'
@@ -47,8 +48,6 @@ const MOBILE_PAGE_STEP = 8
 
 function getDateRange(range: DateRange): { date_from?: string; date_to?: string } {
   const today = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const fmt = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
   const todayStr = fmt(today)
   if (range === 'all') return {}
   if (range === 'today') {
@@ -175,34 +174,44 @@ export default function HistoryPage() {
     tab !== 'income' ? expenseFilters : undefined
   )
 
-  const loading = (tab !== 'expenses' && incomeLoading) || (tab !== 'income' && expenseLoading)
+  const { trips, loading: tripsLoading, deleteTrip } = useTrips(tab !== 'expenses' ? incomeFilters : undefined)
+
+  const loading = (tab !== 'expenses' && (incomeLoading || tripsLoading)) || (tab !== 'income' && expenseLoading)
 
   const merged = useMemo((): AnyEntry[] => {
-    const inc: TaggedIncome[] = tab !== 'expenses'
-      ? incomeEntries.map(e => ({ ...e, entry_type: 'income' as const }))
-      : []
-    const exp: TaggedExpense[] = tab !== 'income'
-      ? expenseEntries.map(e => ({ ...e, entry_type: 'expense' as const }))
-      : []
-    const all = [...inc, ...exp].sort((a, b) => {
+    const rides = pairRides(incomeEntries, trips)
+    const inc = tab !== 'expenses' ? [...rides.paid, ...rides.unpaid] : []
+    const exp = tab !== 'income' ? expenseEntries.map(e => ({ ...e, entry_type: 'expense' as const })) : []
+    const all: AnyEntry[] = [...inc, ...exp].sort((a, b) => {
       const diff = b.date.localeCompare(a.date)
       return diff !== 0 ? diff : b.created_at.localeCompare(a.created_at)
     })
     if (!search.trim()) return all
     const q = search.toLowerCase()
     return all.filter(e =>
-      (e.description ?? '').toLowerCase().includes(q) ||
+      ((e.entry_type === 'trip' ? e.purpose : e.description) ?? '').toLowerCase().includes(q) ||
       (e.hustle?.name ?? '').toLowerCase().includes(q)
     )
-  }, [tab, incomeEntries, expenseEntries, search])
+  }, [tab, incomeEntries, trips, expenseEntries, search])
 
   const { profitSettings, loading: profitSettingsLoading } = useProfitSettings()
-  const { income: totalIncome, expenses: totalExpenses, cogs: totalCogs, taxSetAside: taxEst, netProfit } = useMemo(
-    () => summarizeProfit(tab !== 'expenses' ? incomeEntries : [], tab !== 'income' ? expenseEntries : [], profitSettings),
-    [tab, incomeEntries, expenseEntries, profitSettings]
+  const { income: totalIncome, expenses, recordedOnly, cogs: totalCogs, carCosts, taxSetAside: taxEst, netProfit } = useMemo(
+    () => summarizeProfit(
+      tab !== 'expenses' ? incomeEntries : [],
+      tab !== 'income' ? expenseEntries : [],
+      tab !== 'expenses' ? withOldRides(trips, incomeEntries) : [],
+      profitSettings
+    ),
+    [tab, incomeEntries, trips, expenseEntries, profitSettings]
   )
   const summaryLoading = loading || profitSettingsLoading
-  const expensesSub = totalCogs > 0 ? `+ ${formatCurrency(totalCogs)} cost of goods` : undefined
+  // One card for everything that comes off income before tax
+  const totalCosts = expenses + carCosts.total + totalCogs
+  const costsSub = [
+    carCosts.total > 0 ? `${formatCurrency(carCosts.total)} car` : '',
+    totalCogs > 0 ? `${formatCurrency(totalCogs)} goods` : '',
+    recordedOnly > 0 ? `${formatCurrency(recordedOnly)} more as records` : '',
+  ].filter(Boolean).join(' · ') || undefined
 
   const isFiltered = tab !== 'all' || dateRange !== 'all' || !!hustleFilter
 
@@ -213,11 +222,13 @@ export default function HistoryPage() {
     let ok = false
     if (entry.entry_type === 'income') {
       ok = await deleteIncome(entry.id)
+    } else if (entry.entry_type === 'trip') {
+      ok = await deleteTrip(entry.id)
     } else {
       ok = await deleteExpense(entry.id)
     }
     if (ok) toast.success('Entry deleted')
-  }, [deleteIncome, deleteExpense])
+  }, [deleteIncome, deleteTrip, deleteExpense])
 
   // Desktop pagination
   const totalPages = Math.max(1, Math.ceil(merged.length / DESKTOP_PAGE_SIZE))
@@ -282,28 +293,28 @@ export default function HistoryPage() {
             label="Net Profit"
             value={formatCurrency(netProfit)}
             valueColor={netProfit >= 0 ? 'var(--secondary)' : 'var(--expense)'}
-            height="h-32"
+            height="min-h-32"
             loading={summaryLoading}
           />
           <StatCard
             label="Total Income"
             value={formatCurrency(totalIncome)}
-            height="h-32"
+            height="min-h-32"
             loading={summaryLoading}
           />
           <StatCard
-            label="Total Expenses"
-            value={formatCurrency(totalExpenses)}
+            label="Total Costs"
+            value={formatCurrency(totalCosts)}
             valueColor="var(--expense)"
-            sub={expensesSub}
-            height="h-32"
+            sub={costsSub}
+            height="min-h-32"
             loading={summaryLoading}
           />
           <StatCard
             label="Tax Estimate"
             value={formatCurrency(taxEst)}
-            sub="Before deductions"
-            height="h-32"
+            sub="After deductions"
+            height="min-h-32"
             loading={summaryLoading}
           />
           </section>
@@ -480,28 +491,28 @@ export default function HistoryPage() {
             label="Net Profit"
             value={formatCurrency(netProfit)}
             valueColor={netProfit >= 0 ? 'var(--secondary)' : 'var(--expense)'}
-            height="h-32"
+            height="min-h-32"
             loading={summaryLoading}
           />
           <StatCard
             label="Total Income"
             value={formatCurrency(totalIncome)}
-            height="h-32"
+            height="min-h-32"
             loading={summaryLoading}
           />
           <StatCard
-            label="Total Expenses"
-            value={formatCurrency(totalExpenses)}
+            label="Total Costs"
+            value={formatCurrency(totalCosts)}
             valueColor="var(--expense)"
-            sub={expensesSub}
-            height="h-32"
+            sub={costsSub}
+            height="min-h-32"
             loading={summaryLoading}
           />
           <StatCard
             label="Tax Estimate"
             value={formatCurrency(taxEst)}
-            sub="Before deductions"
-            height="h-32"
+            sub="After deductions"
+            height="min-h-32"
             loading={summaryLoading}
           />
         </section>

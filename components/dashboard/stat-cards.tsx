@@ -1,27 +1,20 @@
-import { TrendingUp, Wallet, ReceiptText, Building2, ShoppingBag } from 'lucide-react'
-import { formatCurrency } from '@/lib/utils/formatters'
+import { TrendingUp, Wallet, ReceiptText, Building2, ShoppingBag, Car } from 'lucide-react'
+import { formatCurrency, formatMileage } from '@/lib/utils/formatters'
 import StatCard from '@/components/shared/stat-card'
+import type { ProfitSummary } from '@/lib/utils/calculations'
 import type { StatCardProps } from '@/components/shared/stat-card'
 
 interface StatCardsProps {
-  totalIncome: number
-  totalExpenses: number
-  totalCogs: number
-  netProfit: number
-  taxSetAside: number
+  totals: ProfitSummary
   loading: boolean
   onCardClick?: (key: string) => void
 }
 
-export default function StatCards({
-  totalIncome,
-  totalExpenses,
-  totalCogs,
-  netProfit,
-  taxSetAside,
-  loading,
-  onCardClick,
-}: StatCardsProps) {
+export default function StatCards({ totals, loading, onCardClick }: StatCardsProps) {
+  const { income, expenses, recordedOnly, cogs, carCosts, mileage, netProfit, taxSetAside } = totals
+  const showCarCosts = mileage > 0 || carCosts.total > 0
+  // An odd card out fills the row on phones
+  const oddCards = (showCarCosts ? 1 : 0) + (cogs !== 0 ? 1 : 0) !== 1
   const profitPositive = netProfit >= 0
 
   const cards: (StatCardProps & { key: string })[] = [
@@ -38,21 +31,30 @@ export default function StatCards({
     {
       key: 'income',
       label: 'Income',
-      value: formatCurrency(totalIncome),
+      value: formatCurrency(income),
       icon: Wallet,
       height: 'min-h-40',
     },
     {
       key: 'expenses',
       label: 'Expenses',
-      value: formatCurrency(totalExpenses),
+      value: formatCurrency(expenses),
+      sub: recordedOnly > 0 ? `+ ${formatCurrency(recordedOnly)} gas and repairs, as records` : undefined,
       icon: ReceiptText,
       height: 'min-h-40',
     },
-    ...(totalCogs !== 0 ? [{
+    ...(showCarCosts ? [{
+      key: 'car-costs',
+      label: 'Car Costs',
+      value: formatCurrency(carCosts.total),
+      sub: formatMileage(mileage),
+      icon: Car,
+      height: 'min-h-40',
+    }] : []),
+    ...(cogs !== 0 ? [{
       key: 'cogs',
       label: 'Cost of Goods',
-      value: formatCurrency(totalCogs),
+      value: formatCurrency(cogs),
       icon: ShoppingBag,
       height: 'min-h-40',
     }] : []),
@@ -61,9 +63,8 @@ export default function StatCards({
       label: 'Estimated Taxes',
       value: formatCurrency(taxSetAside),
       icon: Building2,
-      sub: 'Before deductions',
-      // Fills the row on phones when there is no cost of goods card beside it
-      wide: totalCogs === 0,
+      sub: 'After deductions',
+      wide: oddCards,
       height: 'min-h-40',
       href: '/tax',
     },

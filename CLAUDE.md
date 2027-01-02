@@ -27,12 +27,12 @@ HustleBooks — a mobile-first side hustle profit tracker built with Next.js, Su
 This app uses a rate snapshot system for fuel prices, MPG, IRS mileage rate, tax %, and **depreciation per mile**. This is the most important architectural decision in the app. Follow these rules exactly:
 
 1. **Rates live in `rate_snapshots` table, NOT in user settings.** The profiles.settings JSONB only stores preferences (mileage_method, dark_mode) and vehicle info (for the depreciation calculator helper). Never store gas_price, mpg, irs_rate, tax_rate, or depreciation_per_mile in profiles.
-2. **Every income entry with mileage MUST store `rate_snapshot_id`, `fuel_cost_at_log`, AND `depreciation_cost_at_log`.** Both costs are calculated once at save time and baked in permanently.
-3. **Never recalculate old entries.** If a user updates rates, only future entries use the new rates. Past entries keep their original baked-in values.
+2. **Every ride is a row in `trips`** and MUST store `rate_snapshot_id`, `gas_cost`, `wear_cost` AND `upkeep_cost`. They are calculated once at save time and baked in permanently. NULL means unknown, not $0. A payment points to its ride with `income.trip_id`; a ride can have no payment.
+3. **Never recalculate old rides.** If a user updates rates, only future rides use the new rates. Editing a ride re-costs it only when its miles or date changed: new miles use the ride's own snapshot, a new date uses that date's snapshot.
 4. **Date-aware resolution.** When saving an entry, resolve the snapshot based on the ENTRY's date, not today's date. Use `resolveSnapshot()` from lib/utils/rate-resolver.ts.
 5. **Locked snapshots cannot be edited or deleted.** The lock is a user-controlled freeze. Respect it everywhere.
 6. **Snapshots with linked entries cannot be deleted.** Always check linked_entry_count before allowing delete. Grey out the button and show the count.
-7. **Dashboard and history use baked-in values.** stat-cards, recent-activity, and transaction-row must read `fuel_cost_at_log` and `depreciation_cost_at_log` from the income row, NOT recalculate from current rates.
+7. **Every page uses baked-in values through `summarizeProfit()`.** Never recalculate from current rates. `income.mileage`, `fuel_cost_at_log` and `depreciation_cost_at_log` are from before the `trips` table: never write them, and read them only through `withOldRides()` / `pairRides()` in lib/utils/rides.ts.
 8. **One snapshot per effective_date per user.** Enforced by unique index. If user creates a snapshot for a date that already has one, UPDATE the existing (if not locked) instead of INSERT.
 9. **Depreciation defaults to 0.** A zero depreciation_per_mile is valid — it just means the user hasn't set it yet. Show an amber nudge ("Depreciation not set") but never block saving.
 10. **The depreciation calculator in Settings is a HELPER only.** It outputs a $/mile number. That number must flow through the rate snapshot form to become an actual rate — the calculator never writes to rate_snapshots directly.
@@ -72,7 +72,10 @@ Read section 12 of HUSTLEBOOKS_PROJECT_PLAN.md for complete flows and edge cases
 - The expenses.hustle_id is nullable — null means "General" (shared across all hustles).
 - User preferences (NOT rates) are stored as JSONB in the profiles table. This includes vehicle info (year, make_model, purchase_price, salvage_value, expected_total_miles, current_odometer) used by the depreciation helper calculator.
 - Rate data (gas_price, mpg, irs_rate, tax_rate, depreciation_per_mile) is stored in rate_snapshots table with effective_date for temporal queries.
-- The income table has both fuel_cost_at_log AND depreciation_cost_at_log as baked-in denormalized columns.
+- The trips table holds each ride's miles, tolls and baked-in costs. The tax_years table holds once-a-year figures for a tax return.
+- From `settings.ride_costs_from` (default 2027-01-01), a ride's gas, wear, upkeep and tolls come off profit, and `fuel` and `maintenance` expenses are records only. Before it, those expenses come off profit and rides only count wear. Never count both.
+- The tax estimate uses the IRS mileage rate for each ride's date, so it never deducts gas, repairs or depreciation as well.
+- Use `localDateStr()` for today's date. `toISOString()` gives the UTC day, which is tomorrow on a US evening.
 - On first user signup, always seed a default rate snapshot (with depreciation_per_mile = 0).
 
 ## Testing
@@ -95,8 +98,8 @@ npx shadcn@latest add [component]  # Add a shadcn component
 - Don't create separate CSS files. Tailwind utility classes only.
 - Don't over-engineer. This is a personal tool, not an enterprise app.
 - Don't use localStorage for data. Everything goes to Supabase.
-- Don't store rate values (gas_price, mpg, irs_rate, tax_rate, depreciation_per_mile) in the profiles table. They belong in rate_snapshots.
-- Don't calculate fuel cost or depreciation on the fly from current rates. Always use baked-in fuel_cost_at_log and depreciation_cost_at_log from the income row.
-- Don't allow deletion of snapshots that have linked income entries.
+- Don't store rate values (gas_price, mpg, irs_rate, tax_rate, depreciation_per_mile, upkeep_per_mile) in the profiles table. They belong in rate_snapshots.
+- Don't calculate fuel cost or depreciation on the fly from current rates. Always use the costs saved on the trip.
+- Don't allow deletion of snapshots that have linked rides or income entries.
 - Don't let the depreciation calculator in settings write directly to rate_snapshots. It outputs a number → user takes it to /rates → saves it in a snapshot. The user controls when rates change.
 - Don't block entry saving when depreciation_per_mile is 0. It's valid — the user just hasn't configured it yet. Show a nudge, not an error.

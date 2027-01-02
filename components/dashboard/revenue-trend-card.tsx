@@ -67,7 +67,7 @@ export default function RevenueTrendCard({
             </span>
             <span className="w-2 h-2 rounded-full bg-[var(--expense)] ml-3" />
             <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
-              Expenses
+              Costs
             </span>
           </div>
         </div>
@@ -104,7 +104,7 @@ export default function RevenueTrendCard({
         <span className="w-2 h-2 rounded-full bg-white/80" />
         <span className="font-label text-[11px] uppercase tracking-wider text-white/60">Income</span>
         <span className="w-2 h-2 rounded-full ml-3" style={{ backgroundColor: 'rgba(134,244,241,0.7)' }} />
-        <span className="font-label text-[11px] uppercase tracking-wider text-white/60">Expenses</span>
+        <span className="font-label text-[11px] uppercase tracking-wider text-white/60">Costs</span>
       </div>
     </section>
   )

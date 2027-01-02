@@ -11,21 +11,20 @@ export async function fetchRateSnapshots(): Promise<RateSnapshot[]> {
   return (data ?? []) as RateSnapshot[]
 }
 
-/** Returns snapshot IDs that have at least one linked income entry, with counts. */
+/** How many entries use each set of rates. A ride and the payment it came with count once. */
 export async function fetchLinkedEntryCounts(snapshotIds: string[]): Promise<Record<string, number>> {
   if (snapshotIds.length === 0) return {}
   const supabase = createClient()
-  const { data } = await supabase
-    .from('income')
-    .select('rate_snapshot_id')
-    .in('rate_snapshot_id', snapshotIds)
-  const countMap: Record<string, number> = {}
-  for (const row of (data ?? []) as { rate_snapshot_id: string }[]) {
-    if (row.rate_snapshot_id) {
-      countMap[row.rate_snapshot_id] = (countMap[row.rate_snapshot_id] ?? 0) + 1
-    }
+  // A ride copied from an income entry keeps its id, so the two collapse into one below
+  const [income, trips] = await Promise.all([
+    supabase.from('income').select('id, rate_snapshot_id').in('rate_snapshot_id', snapshotIds),
+    supabase.from('trips').select('id, rate_snapshot_id').in('rate_snapshot_id', snapshotIds),
+  ])
+  const users: Record<string, Set<string>> = {}
+  for (const row of [...(income.data ?? []), ...(trips.data ?? [])] as { id: string; rate_snapshot_id: string }[]) {
+    (users[row.rate_snapshot_id] ??= new Set()).add(row.id)
   }
-  return countMap
+  return Object.fromEntries(Object.entries(users).map(([id, entries]) => [id, entries.size]))
 }
 
 export async function insertRateSnapshot(

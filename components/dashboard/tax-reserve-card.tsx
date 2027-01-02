@@ -3,20 +3,19 @@
 import Link from 'next/link'
 import { PiggyBank } from 'lucide-react'
 import { formatCurrency, formatTaxRate } from '@/lib/utils/formatters'
+import type { ProfitSummary } from '@/lib/utils/calculations'
 
 interface TaxReserveCardProps {
-  taxableIncome: number
+  totals: ProfitSummary
   nonTaxableIncome: number
-  taxSetAside: number
   taxRate: number
   periodLabel: string
   loading: boolean
 }
 
 export default function TaxReserveCard({
-  taxableIncome,
+  totals: { taxableIncome, taxableProfit, taxSetAside },
   nonTaxableIncome,
-  taxSetAside,
   taxRate,
   periodLabel,
   loading,
@@ -100,7 +99,7 @@ export default function TaxReserveCard({
         className="font-label text-[11px] mb-4"
         style={{ color: `color-mix(in srgb, var(--tertiary-container) 75%, transparent)` }}
       >
-        {formatTaxRate(taxRate)} of {formatCurrency(taxableIncome)} taxable
+        {formatTaxRate(taxRate)} of {formatCurrency(taxableProfit)} left after deductions
       </p>
 
       {/* Progress bar */}
@@ -123,7 +122,7 @@ export default function TaxReserveCard({
               className="font-label text-[11px] uppercase tracking-wider"
               style={{ color: `color-mix(in srgb, var(--tertiary-container) 70%, transparent)` }}
             >
-              {reservePercent.toFixed(0)}% reserved
+              {reservePercent.toFixed(0)}% of taxable income
             </span>
           </div>
         </div>
