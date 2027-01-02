@@ -241,6 +241,16 @@
   }
 }
 
+/* Desktop text one step heavier: it reads too thin on large screens. Bold is unchanged. */
+@media (min-width: 1024px) {
+  :root {
+    --font-weight-medium: 600;
+  }
+  body {
+    font-weight: 500;
+  }
+}
+
 /* Press feedback. Lists every property buttons animate, so it also covers ones that only set transition-colors. */
 button, a {
   transition-property: color, background-color, opacity, box-shadow, transform, scale, translate;
