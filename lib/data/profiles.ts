@@ -1,3 +1,4 @@
+import { saveErrorMessage } from '@/lib/utils/errors'
 import { createClient } from '@/lib/supabase/client'
 import type { Profile } from '@/lib/types'
 
@@ -13,5 +14,5 @@ export async function updateProfile(
 ): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('users').update(payload).eq('id', userId)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }

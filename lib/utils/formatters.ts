@@ -65,6 +65,11 @@ export function formatIrsRate(rate: number): string {
   return `$${rate.toFixed(3)}/mi`
 }
 
+// e.g. 0.725 → "72.5¢"
+export function formatCentsPerMile(rate: number): string {
+  return `${Number((rate * 100).toFixed(1))}¢`
+}
+
 export function formatTaxRate(rate: number): string {
   return `${rate.toFixed(0)}%`
 }

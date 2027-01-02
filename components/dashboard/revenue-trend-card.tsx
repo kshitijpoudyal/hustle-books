@@ -13,6 +13,14 @@ const CHART_SUBTITLES: Record<Period, string> = {
   all: 'Monthly — last 12 months',
 }
 
+const EMPTY_TEXT: Record<Period, string> = {
+  today: 'No entries in the last 7 days',
+  week: 'No entries this week',
+  month: 'No entries this month',
+  year: 'No entries this year',
+  all: 'No entries in the last 12 months',
+}
+
 interface RevenueTrendCardProps {
   data: WeeklyBar[]
   loading: boolean
@@ -65,7 +73,7 @@ export default function RevenueTrendCard({
         </div>
 
         <div className="flex-grow">
-          <AllRangeChart data={data} loading={false} tall theme="light" />
+          <AllRangeChart emptyText={EMPTY_TEXT[period]} data={data} loading={false} tall theme="light" />
         </div>
       </div>
     )
@@ -90,7 +98,7 @@ export default function RevenueTrendCard({
         </div>
       </div>
 
-      <AllRangeChart data={data} loading={false} theme="dark" />
+      <AllRangeChart emptyText={EMPTY_TEXT[period]} data={data} loading={false} theme="dark" />
 
       <div className="flex items-center gap-x-3 mt-4">
         <span className="w-2 h-2 rounded-full bg-white/80" />

@@ -175,33 +175,13 @@ export default function GoalCard({ goal, hustleColor, flashMilestone, onEdit, on
 
       {/* Amounts row */}
       <div className="flex items-end justify-between">
-        <div>
-          <p className="font-label text-[9px] uppercase tracking-widest mb-0.5" style={{ color: 'var(--on-surface-variant)' }}>
-            Progress
-          </p>
-          <p className="font-body font-bold text-lg leading-none" style={{ color: goal.is_complete ? 'var(--secondary)' : 'var(--on-surface)' }}>
-            {formatCurrency(goal.current_amount)}
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="font-label text-[9px] uppercase tracking-widest mb-0.5" style={{ color: 'var(--on-surface-variant)' }}>
-            {goal.is_complete ? 'Achieved' : 'Remaining'}
-          </p>
-          <p className="font-body font-semibold text-sm leading-none" style={{ color: 'var(--on-surface-variant)' }}>
-            {goal.is_complete ? formatCurrency(goal.target_amount) : formatCurrency(remaining)}
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="font-label text-[9px] uppercase tracking-widest mb-0.5" style={{ color: 'var(--on-surface-variant)' }}>
-            Target
-          </p>
-          <p
-            className="font-body font-bold text-lg leading-none"
-            style={{ color: goal.is_complete ? 'var(--secondary)' : (tier ? MILESTONE_COLORS[tier] : 'var(--primary)') }}
-          >
-            {Math.round(goal.pct)}%
-          </p>
-        </div>
+        <p className="font-label text-lg font-bold leading-none" style={{ color: goal.is_complete ? 'var(--secondary)' : 'var(--on-surface)' }}>
+          {formatCurrency(goal.current_amount)}
+          <span className="text-sm font-semibold" style={{ color: 'var(--on-surface-variant)' }}> of {formatCurrency(goal.target_amount)}</span>
+        </p>
+        <p className="font-label font-semibold text-sm leading-none" style={{ color: goal.is_complete ? 'var(--secondary)' : 'var(--on-surface-variant)' }}>
+          {goal.is_complete ? 'Goal reached' : `${formatCurrency(remaining)} to go`}
+        </p>
       </div>
 
       {/* Milestone / completion banner */}

@@ -23,12 +23,12 @@ export async function createSnapshot(
   existingSnapshots: RateSnapshotWithCount[]
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const userId = await getAuthUserId()
-  if (!userId) return { ok: false, error: 'Not authenticated' }
+  if (!userId) return { ok: false, error: "You've been signed out. Sign in again." }
 
   // Business rule: one snapshot per effective_date — update if exists and not locked
   const existing = existingSnapshots.find(s => s.effective_date === data.effective_date)
   if (existing) {
-    if (existing.is_locked) return { ok: false, error: 'This date has a locked snapshot. Unlock it first.' }
+    if (existing.is_locked) return { ok: false, error: 'Rates for this date are locked. Unlock them first.' }
     const error = await updateRateSnapshot(existing.id, data)
     if (error) return { ok: false, error }
     return { ok: true }
@@ -44,8 +44,8 @@ export async function editSnapshot(
   data: Partial<Omit<RateSnapshot, 'id' | 'user_id' | 'created_at'>>,
   existing: RateSnapshotWithCount
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (existing.is_locked) return { ok: false, error: 'Snapshot is locked. Unlock it first.' }
-  if (existing.linked_entry_count > 0) return { ok: false, error: 'Snapshot has linked entries and cannot be edited.' }
+  if (existing.is_locked) return { ok: false, error: 'These rates are locked. Unlock them first.' }
+  if (existing.linked_entry_count > 0) return { ok: false, error: "Entries already use these rates, so they can't be edited. Add new rates instead." }
   const error = await updateRateSnapshot(id, data)
   if (error) return { ok: false, error }
   return { ok: true }
@@ -56,7 +56,7 @@ export async function removeSnapshot(
   existing: RateSnapshotWithCount
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (existing.linked_entry_count > 0) {
-    return { ok: false, error: `${existing.linked_entry_count} entries use these rates — cannot delete.` }
+    return { ok: false, error: `${existing.linked_entry_count} entries use these rates, so they can't be deleted.` }
   }
   const error = await deleteRateSnapshot(id)
   if (error) return { ok: false, error }

@@ -150,7 +150,7 @@ function ActiveCard({
             <div className="flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--warning)' }} strokeWidth={2} />
               <span className="text-lg font-semibold" style={{ color: 'var(--warning)' }}>Not set</span>
-              <span className="text-xs opacity-80" style={{ color: 'var(--warning)' }}>· Set in Settings → Calculator</span>
+              <span className="text-xs opacity-80" style={{ color: 'var(--warning)' }}>· Use the Depreciation Calculator in Settings</span>
             </div>
           ) : (
             <span className="text-xl font-semibold tabular-nums text-[var(--on-surface)]">
@@ -228,7 +228,7 @@ function RateForm({ form, editingId, saving, onFieldChange, onSubmit }: RateForm
   return (
     <div className="mx-4 lg:mx-6 rounded-xl p-5 border border-[var(--border)] bg-[var(--surface-container-lowest)] shadow-sm">
       <p className="text-sm font-semibold text-[var(--on-surface)] mb-4">
-        {editingId ? 'Edit Snapshot' : 'New Rate Snapshot'}
+        {editingId ? 'Edit rates' : 'New rates'}
       </p>
 
       <div className="flex flex-col gap-4">
@@ -305,7 +305,7 @@ function RateForm({ form, editingId, saving, onFieldChange, onSubmit }: RateForm
             onChange={e => onFieldChange('depreciation_per_mile', e.target.value)}
             className={inputClass}
           />
-          <p className="text-xs text-[var(--on-surface-variant)] opacity-60 mt-1">Not sure? Use the calculator in Settings.</p>
+          <p className="text-xs text-[var(--on-surface-variant)] opacity-60 mt-1">Not sure? Use the Depreciation Calculator in Settings.</p>
         </div>
 
         {/* effective date */}
@@ -352,7 +352,7 @@ function RateForm({ form, editingId, saving, onFieldChange, onSubmit }: RateForm
         {/* lock toggle */}
         <div className="flex items-center justify-between px-1">
           <div>
-            <p className="text-sm font-medium text-[var(--on-surface)]">Lock immediately</p>
+            <p className="text-sm font-medium text-[var(--on-surface)]">Lock these rates</p>
             <p className="text-xs text-[var(--on-surface-variant)] mt-0.5">Prevents edits after saving</p>
           </div>
           <button
@@ -378,7 +378,7 @@ function RateForm({ form, editingId, saving, onFieldChange, onSubmit }: RateForm
         </button>
 
         <p className="text-xs text-center text-[var(--on-surface-variant)] opacity-60 px-2">
-          If you already have a snapshot for this date, it will be updated (unless locked).
+          If you already have rates for this date, they will be updated unless they&apos;re locked.
         </p>
       </div>
     </div>
@@ -544,7 +544,7 @@ function RatesPageInner() {
       .gt('mileage', 0)
 
     if (error || !data) {
-      toast.error(error?.message ?? 'Failed to fetch entries')
+      toast.error("Couldn't load your entries. Try again.")
       setApplying(false)
       return
     }
@@ -575,11 +575,15 @@ function RatesPageInner() {
   // Handle ?depr= query param from Settings depreciation calculator
   useEffect(() => {
     const depr = searchParams.get('depr')
-    if (depr) {
-      setForm(prev => ({ ...prev, depreciation_per_mile: depr }))
-      setShowForm(true)
-    }
-  }, [searchParams])
+    if (!depr || loading) return
+    // Start from the current rates so only depreciation changes
+    setForm({
+      ...(activeSnapshot ? snapshotToForm(activeSnapshot) : emptyForm()),
+      effective_date: today(), label: '', notes: '', is_locked: false,
+      depreciation_per_mile: depr,
+    })
+    setShowForm(true)
+  }, [searchParams, loading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleFieldChange(field: keyof RateFormState, value: string | boolean) {
     setForm(prev => ({ ...prev, [field]: value }))
@@ -655,14 +659,14 @@ function RatesPageInner() {
       setPendingUnlock(true)
     } else {
       toggleLock(activeSnapshot.id, true)
-      toast.success('Snapshot locked')
+      toast.success('Rates locked')
     }
   }
 
   async function handleConfirmUnlock() {
     if (!activeSnapshot) return
     await toggleLock(activeSnapshot.id, false)
-    toast.success('Snapshot unlocked')
+    toast.success('Rates unlocked')
     setPendingUnlock(false)
   }
 
@@ -679,7 +683,7 @@ function RatesPageInner() {
       <div className="px-4 lg:px-6 pt-6 pb-4">
         <h1 className="text-xl font-semibold text-[var(--on-surface)]">Rates</h1>
         <p className="text-sm text-[var(--on-surface-variant)] mt-1">
-          Manage your cost rates &amp; snapshots
+          What you use for trip costs and tax estimates
         </p>
       </div>
 
@@ -691,7 +695,7 @@ function RatesPageInner() {
         <div className="mx-4 lg:mx-6 rounded-xl p-8 text-center border border-[var(--border)] bg-[var(--surface-container-lowest)]">
           <p className="text-sm font-semibold text-[var(--on-surface)] mb-1">No rates yet</p>
           <p className="text-xs text-[var(--on-surface-variant)] mb-5">
-            Add your first rate snapshot to start tracking real costs
+            Add your gas price, MPG and tax rate to see real costs
           </p>
           <button
             onClick={() => setShowForm(true)}

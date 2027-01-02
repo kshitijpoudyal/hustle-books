@@ -1,17 +1,18 @@
 'use client'
 
-import { use, useCallback, useEffect, useState } from 'react'
+import { use, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { MoreVertical, Pencil, Trash2, Zap, Archive } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { formatCurrency, formatMileage } from '@/lib/utils/formatters'
-import { calcTaxSetAside, calcNetProfit } from '@/lib/utils/calculations'
+import { saveErrorMessage } from '@/lib/utils/errors'
+import { summarizeProfit } from '@/lib/utils/calculations'
 import { HUSTLE_COLORS, HUSTLE_ICONS, HUSTLE_CATEGORIES } from '@/lib/utils/constants'
 import { HustleIcon } from '@/lib/utils/hustle-icons'
 import { MobileTransactionRow, DesktopTransactionRow, MobileTransactionRowSkeleton } from '@/components/transaction-row'
 import StatCard from '@/components/shared/stat-card'
-import { useUserSettings } from '@/lib/context/user-settings-context'
+import { useProfitSettings } from '@/lib/hooks/use-profit-settings'
 import type { HustleCategory } from '@/lib/utils/constants'
 import { toast } from 'sonner'
 import type { Hustle, IncomeEntry, ExpenseEntry } from '@/lib/types'
@@ -20,21 +21,9 @@ import { useFeatureFlags } from '@/lib/context/feature-flags-context'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-// Fallback tax rate (25%) used when no rate snapshot is available on this page
-const FALLBACK_TAX_RATE = 25
-
 type TaggedIncome = IncomeEntry & { entry_type: 'income' }
 type TaggedExpense = ExpenseEntry & { entry_type: 'expense' }
 type AnyEntry = TaggedIncome | TaggedExpense
-
-interface HustleStats {
-  income: number
-  taxableIncome: number
-  expenses: number
-  totalCogs: number
-  totalDepreciation: number
-  totalMileage: number
-}
 
 // ── Category picker ───────────────────────────────────────────────────────────
 
@@ -99,7 +88,7 @@ function ConfigForm({ name, color, icon, category, saving, onNameChange, onColor
       {/* Color */}
       <div>
         <label className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] block mb-4">
-          Identity Tone
+          Color
         </label>
         <div className="flex gap-3 flex-wrap">
           {HUSTLE_COLORS.map(c => (
@@ -123,7 +112,7 @@ function ConfigForm({ name, color, icon, category, saving, onNameChange, onColor
       {/* Icon */}
       <div>
         <label className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] block mb-4">
-          Symbol
+          Icon
         </label>
         <div className="grid grid-cols-4 gap-3">
           {HUSTLE_ICONS.map(ic => (
@@ -151,7 +140,7 @@ function ConfigForm({ name, color, icon, category, saving, onNameChange, onColor
         className="w-full py-4 rounded-full text-white font-label text-[10px] font-bold tracking-widest uppercase disabled:opacity-50 active:scale-95 transition-all"
         style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
       >
-        {saving ? 'Saving…' : 'Save Configuration'}
+        {saving ? 'Saving…' : 'Save changes'}
       </button>
     </div>
   )
@@ -165,12 +154,13 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
 
   const [hustle, setHustle] = useState<Hustle | null>(null)
   const [entries, setEntries] = useState<AnyEntry[]>([])
-  const [stats, setStats] = useState<HustleStats>({
-    income: 0, taxableIncome: 0, expenses: 0, totalCogs: 0,
-    totalDepreciation: 0, totalMileage: 0,
-  })
   const [loading, setLoading] = useState(true)
-  const { includeDeprInProfit, includeTaxInProfit } = useUserSettings()
+  const { profitSettings, loading: profitSettingsLoading } = useProfitSettings()
+  const { netProfit, taxSetAside, ...stats } = useMemo(() => summarizeProfit(
+    entries.filter((e): e is TaggedIncome => e.entry_type === 'income'),
+    entries.filter(e => e.entry_type === 'expense'),
+    profitSettings
+  ), [entries, profitSettings])
   const { flag } = useFeatureFlags()
   const goalsEnabled = flag('GOAL_MILESTONES')
 
@@ -221,16 +211,8 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
 
     setEntries(all)
 
-    const totalInc = incomes.reduce((s, e) => s + Number(e.amount), 0)
-    const totalTaxableInc = incomes.filter(e => e.is_taxable).reduce((s, e) => s + Number(e.amount), 0)
-    const totalExp = expenses.reduce((s, e) => s + Number(e.amount), 0)
-    const totalCogs = incomes.reduce((s, e) => s + Number(e.cogs ?? 0), 0)
-    const totalDepr = incomes.reduce((s, e) => s + Number(e.depreciation_cost_at_log ?? 0), 0)
-    const totalMiles = incomes.reduce((s, e) => s + Number(e.mileage ?? 0), 0)
-
-    setStats({ income: totalInc, taxableIncome: totalTaxableInc, expenses: totalExp, totalCogs, totalDepreciation: totalDepr, totalMileage: totalMiles })
     setLoading(false)
-  }, [id, router])
+  }, [id, router, setEditName, setEditColor, setEditIcon, setEditCategory])
 
   useEffect(() => { load() }, [load])
 
@@ -240,7 +222,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
     const supabase = createClient()
     const { error } = await supabase.from('hustles').update({ name: editName.trim(), color: editColor, icon: editIcon, category: editCategory }).eq('id', id)
     setSaving(false)
-    if (error) { toast.error(error.message); return }
+    if (error) { toast.error(saveErrorMessage(error)); return }
     toast.success('Hustle updated')
     await load()
   }
@@ -250,7 +232,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
     const supabase = createClient()
     const { error } = await supabase.from('hustles').delete().eq('id', id)
     setDeleting(false)
-    if (error) { toast.error(error.message); return }
+    if (error) { toast.error(saveErrorMessage(error)); return }
     toast.success('Hustle deleted')
     router.push('/hustles')
   }
@@ -261,13 +243,13 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
     const supabase = createClient()
     const { error } = await supabase.from('hustles').update({ is_active: !hustle.is_active }).eq('id', id)
     setUpdatingStatus(false)
-    if (error) { toast.error(error.message); return }
+    if (error) { toast.error(saveErrorMessage(error)); return }
     toast.success(hustle.is_active ? 'Hustle archived' : 'Hustle marked active')
     setShowStatusConfirm(false)
     await load()
   }
 
-  if (loading) {
+  if (loading || profitSettingsLoading) {
     return (
       <div className="min-h-screen bg-[var(--surface)]">
         <div className="lg:hidden px-6 pb-32">
@@ -288,10 +270,6 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
   }
 
   if (!hustle) return null
-
-  const taxSetAside = calcTaxSetAside(stats.taxableIncome, FALLBACK_TAX_RATE)
-  const netProfit = calcNetProfit(stats.income, stats.expenses, includeTaxInProfit ? FALLBACK_TAX_RATE : 0, stats.totalCogs, stats.taxableIncome, includeDeprInProfit ? stats.totalDepreciation : 0)
-  const todayStr = new Date().toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase()
 
   return (
     <div className="min-h-screen bg-[var(--surface)] text-[var(--on-surface)]">
@@ -362,7 +340,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
             <StatCard
               label="Net Profit"
               value={formatCurrency(netProfit)}
-              valueColor="var(--secondary)"
+              valueColor={netProfit >= 0 ? 'var(--secondary)' : 'var(--expense)'}
               mobileAspectSquare
               height="h-40"
             />
@@ -387,24 +365,25 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
               <StatCard
                 label="Est. Taxes"
                 value={formatCurrency(taxSetAside)}
+                sub="Before deductions"
                 mobileAspectSquare
                 height="h-40"
               />
             )}
-            {hustle.category === 'reselling_and_flipping' && stats.totalCogs !== 0 && (
+            {stats.cogs !== 0 && (
               <StatCard
                 label="Cost of Goods"
-                value={formatCurrency(stats.totalCogs)}
+                value={formatCurrency(stats.cogs)}
                 valueColor="var(--expense)"
                 mobileAspectSquare
                 height="h-40"
               />
             )}
-            {stats.totalMileage > 0 && (
+            {stats.mileage > 0 && (
               <StatCard
                 label="Depreciation"
-                value={formatCurrency(stats.totalDepreciation)}
-                sub={`${formatMileage(stats.totalMileage)} mi`}
+                value={formatCurrency(stats.depreciation)}
+                sub={formatMileage(stats.mileage)}
                 mobileAspectSquare
                 height="h-40"
               />
@@ -447,7 +426,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
                         className="squircle px-8 py-4 font-label text-xs uppercase tracking-widest font-bold hover:bg-[var(--surface-container-highest)] transition-colors"
                         style={{ backgroundColor: 'var(--surface-container-high)', color: 'var(--primary)' }}
                       >
-                        View All Activity
+                        View all entries
                       </Link>
                     </div>
                   )}
@@ -485,7 +464,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
                     style={{ backgroundColor: hustle.is_active ? 'var(--secondary)' : 'var(--on-surface-variant)' }}
                   >
                     {hustle.is_active
-                      ? <><Zap size={10} strokeWidth={2} /> Active Stream</>
+                      ? <><Zap size={10} strokeWidth={2} /> Active</>
                       : <><Archive size={10} strokeWidth={2} /> Archived</>}
                   </span>
                   <div className="relative">
@@ -535,12 +514,6 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
                 </div>
               </div>
             </div>
-            <div className="text-right">
-              <p className="font-label text-[10px] tracking-[0.1rem] uppercase mb-1" style={{ color: 'rgba(2,36,72,0.4)' }}>
-                Last Synced
-              </p>
-              <p className="text-[var(--primary)] font-bold">{todayStr}</p>
-            </div>
           </header>
 
           {/* Financial Overview */}
@@ -548,19 +521,19 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
             const showIncome = stats.income !== 0
             const showExpenses = stats.expenses !== 0
             const showTax = taxSetAside !== 0
-            const showCogs = hustle.category === 'reselling_and_flipping' && stats.totalCogs !== 0
-            const showDepr = stats.totalMileage > 0
+            const showCogs = stats.cogs !== 0
+            const showDepr = stats.mileage > 0
             const cols = 1 + (showIncome ? 1 : 0) + (showExpenses ? 1 : 0) + (showTax ? 1 : 0) + (showCogs ? 1 : 0) + (showDepr ? 1 : 0)
             const lgCols: Record<number, string> = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-6' }
             const lgColClass = lgCols[cols] ?? 'lg:grid-cols-4'
             return (
               <section className={`grid gap-6 mb-12 grid-cols-2 ${lgColClass}`}>
-                <StatCard label="Net Profit" value={formatCurrency(netProfit)} valueColor="var(--secondary)" height="h-48" className="p-8" />
+                <StatCard label="Net Profit" value={formatCurrency(netProfit)} valueColor={netProfit >= 0 ? 'var(--secondary)' : 'var(--expense)'} height="h-48" className="p-8" />
                 {showIncome && <StatCard label="Total Income" value={formatCurrency(stats.income)} height="h-48" className="p-8" />}
                 {showExpenses && <StatCard label="Total Expenses" value={formatCurrency(stats.expenses)} valueColor="var(--expense)" height="h-48" className="p-8" />}
-                {showTax && <StatCard label="Estimated Taxes" value={formatCurrency(taxSetAside)} height="h-48" className="p-8" />}
-                {showCogs && <StatCard label="Cost of Goods" value={formatCurrency(stats.totalCogs)} valueColor="var(--expense)" height="h-48" className="p-8" />}
-                {showDepr && <StatCard label="Depreciation" value={formatCurrency(stats.totalDepreciation)} sub={`${formatMileage(stats.totalMileage)} mi`} height="h-48" className="p-8" />}
+                {showTax && <StatCard label="Estimated Taxes" value={formatCurrency(taxSetAside)} sub="Before deductions" height="h-48" className="p-8" />}
+                {showCogs && <StatCard label="Cost of Goods" value={formatCurrency(stats.cogs)} valueColor="var(--expense)" height="h-48" className="p-8" />}
+                {showDepr && <StatCard label="Depreciation" value={formatCurrency(stats.depreciation)} sub={formatMileage(stats.mileage)} height="h-48" className="p-8" />}
               </section>
             )
           })()}
@@ -608,17 +581,17 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
                 />
                 <div className="relative z-10">
                   <span className="font-label text-[10px] font-bold tracking-[0.1rem] uppercase mb-2 block text-white/60">
-                    Growth Pulse
+                    All-time result
                   </span>
                   <h4 className="text-3xl font-black text-white leading-tight">
                     {netProfit >= 0
-                      ? <>{formatCurrency(netProfit, 'USD', true)} profit<br />all time.</>
-                      : <>Keep going!<br />You got this.</>}
+                      ? <>{formatCurrency(netProfit)} profit<br />so far.</>
+                      : <>{formatCurrency(Math.abs(netProfit))} loss<br />so far.</>}
                   </h4>
                   <p className="text-white/70 text-sm mt-3 font-medium">
-                    {stats.totalMileage > 0
-                      ? `${stats.totalMileage.toLocaleString()} miles · ${formatCurrency(stats.totalDepreciation)} vehicle depr.`
-                      : 'Log income and expenses to track your hustle health.'}
+                    {stats.mileage > 0
+                      ? `${stats.mileage.toLocaleString()} miles · ${formatCurrency(stats.depreciation)} vehicle depreciation`
+                      : 'After expenses, cost of goods and any tax or depreciation you include.'}
                   </p>
                 </div>
               </div>
@@ -740,7 +713,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
                 className="flex-1 py-4 squircle font-label text-[10px] font-bold uppercase tracking-widest text-white disabled:opacity-50"
                 style={{ backgroundColor: 'var(--expense)' }}
               >
-                {deleting ? 'Deleting…' : 'Delete'}
+                {deleting ? 'Deleting…' : 'Delete hustle'}
               </button>
             </div>
           </div>

@@ -120,3 +120,43 @@ export function calcEntryProfit(
 ): number {
   return incomeAmount - calcTaxSetAside(incomeAmount, taxRate)
 }
+
+export interface ProfitSettings {
+  taxRate: number // as percentage e.g. 25
+  includeTax: boolean
+  includeDepreciation: boolean
+}
+
+export interface ProfitSummary {
+  income: number
+  taxableIncome: number
+  expenses: number
+  cogs: number
+  depreciation: number
+  mileage: number
+  taxSetAside: number
+  netProfit: number
+}
+
+// Totals and net profit for a set of entries. Every page that shows profit must use this,
+// so the same entries always give the same figure. Reads baked-in depreciation only.
+export function summarizeProfit(
+  incomeEntries: { amount: number; is_taxable: boolean; cogs?: number | null; depreciation_cost_at_log?: number | null; mileage?: number | null }[],
+  expenseEntries: { amount: number }[],
+  { taxRate, includeTax, includeDepreciation }: ProfitSettings
+): ProfitSummary {
+  let income = 0, taxableIncome = 0, cogs = 0, depreciation = 0, mileage = 0
+  for (const e of incomeEntries) {
+    income += Number(e.amount)
+    if (e.is_taxable) taxableIncome += Number(e.amount)
+    cogs += Number(e.cogs ?? 0)
+    depreciation += Number(e.depreciation_cost_at_log ?? 0)
+    mileage += Number(e.mileage ?? 0)
+  }
+  const expenses = expenseEntries.reduce((s, e) => s + Number(e.amount), 0)
+  return {
+    income, taxableIncome, expenses, cogs, depreciation, mileage,
+    taxSetAside: calcTaxSetAside(taxableIncome, taxRate),
+    netProfit: calcNetProfit(income, expenses, includeTax ? taxRate : 0, cogs, taxableIncome, includeDepreciation ? depreciation : 0),
+  }
+}
