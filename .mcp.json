@@ -9,7 +9,7 @@
         "qmuwrxxwgdombwqkceeg"
       ],
       "env": {
-        "SUPABASE_ACCESS_TOKEN": "sbp_fcfd6763714f4ec56c8dcad67b7a485a641c39d1"
+        "SUPABASE_ACCESS_TOKEN": "${SUPABASE_ACCESS_TOKEN}"
       }
     }
   }

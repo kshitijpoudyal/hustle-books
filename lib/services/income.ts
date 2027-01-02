@@ -1,6 +1,7 @@
 import { fetchIncome, insertIncome, updateIncome, deleteIncome } from '@/lib/data/income'
 import { fetchRateSnapshots } from '@/lib/data/rates'
 import { getAuthUserId } from '@/lib/data/auth'
+import { removeReceipt, removeReplacedReceipt } from '@/lib/services/receipts'
 import { resolveSnapshot } from '@/lib/utils/rate-resolver'
 import { calcFuelCost, calcDepreciationCost, calcMileageDeduction } from '@/lib/utils/calculations'
 import type { IncomeEntry, RateSnapshot } from '@/lib/types'
@@ -110,11 +111,13 @@ export async function editIncome(
 
   const error = await updateIncome(id, payload)
   if (error) return { ok: false, error }
+  await removeReplacedReceipt(currentEntry.receipt_image_url, data.receipt_image_url)
   return { ok: true }
 }
 
 export async function removeIncome(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const error = await deleteIncome(id)
+  const { error, receipt } = await deleteIncome(id)
   if (error) return { ok: false, error }
+  await removeReceipt(receipt)
   return { ok: true }
 }
