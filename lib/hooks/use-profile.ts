@@ -50,7 +50,9 @@ export function useProfile() {
     const { createClient } = await import('@/lib/supabase/client')
     const supabase = createClient()
     invalidateCache(CACHE_KEY)
-    await supabase.auth.signOut()
+    // This device only. The default ("global") ends every session of the account,
+    // which would sign out everyone using the shared demo login.
+    await supabase.auth.signOut({ scope: 'local' })
     window.location.href = '/login'
   }
 

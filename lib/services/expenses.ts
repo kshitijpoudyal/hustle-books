@@ -1,5 +1,6 @@
 import { fetchExpenses, insertExpense, updateExpense, deleteExpense } from '@/lib/data/expenses'
 import { getAuthUserId } from '@/lib/data/auth'
+import { removeReceipt, removeReplacedReceipt } from '@/lib/services/receipts'
 import type { ExpenseEntry } from '@/lib/types'
 import type { ExpenseFilters } from '@/lib/data/expenses'
 
@@ -29,15 +30,18 @@ export async function createExpense(
 
 export async function editExpense(
   id: string,
-  data: Partial<Pick<ExpenseEntry, 'amount' | 'category' | 'description' | 'hustle_id' | 'is_recurring' | 'date' | 'receipt_image_url'>>
+  data: Partial<Pick<ExpenseEntry, 'amount' | 'category' | 'description' | 'hustle_id' | 'is_recurring' | 'date' | 'receipt_image_url'>>,
+  currentEntry?: ExpenseEntry
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const error = await updateExpense(id, data)
   if (error) return { ok: false, error }
+  await removeReplacedReceipt(currentEntry?.receipt_image_url, data.receipt_image_url)
   return { ok: true }
 }
 
 export async function removeExpense(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const error = await deleteExpense(id)
+  const { error, receipt } = await deleteExpense(id)
   if (error) return { ok: false, error }
+  await removeReceipt(receipt)
   return { ok: true }
 }

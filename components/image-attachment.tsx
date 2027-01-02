@@ -1,15 +1,15 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { Camera, X, Loader2, ZoomIn } from 'lucide-react'
+import { Camera, CameraOff, X, Loader2, ZoomIn } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
-import { createClient } from '@/lib/supabase/client'
-import type { AuthResponse } from '@supabase/supabase-js'
+import { useReceipt } from '@/lib/hooks/use-receipt'
 
 interface ImageAttachmentProps {
+  /** Stored receipt reference (storage path, or a public URL on older entries). */
   value: string | null
-  onChange: (url: string | null) => void
+  onChange: (receipt: string | null) => void
 }
 
 function FullscreenViewer({ src, onClose }: { src: string; onClose: () => void }) {
@@ -50,28 +50,20 @@ function FullscreenViewer({ src, onClose }: { src: string; onClose: () => void }
 }
 
 export function ImageAttachment({ value, onChange }: ImageAttachmentProps) {
-  const [uploading, setUploading] = useState(false)
+  const { url, uploading, uploadsBlocked, upload, discard } = useReceipt(value)
   const [dragging, setDragging] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
-  const [userId, setUserId] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    void createClient().auth.getUser().then((res: AuthResponse) => setUserId(res.data.user?.id ?? null))
-  }, [])
-
-  async function upload(file: File) {
+  async function attach(file: File) {
     if (!file.type.startsWith('image/')) { toast.error('Please select an image.'); return }
-    if (!userId) { toast.error('Not authenticated.'); return }
-    setUploading(true)
-    const ext = file.name.split('.').pop() ?? 'jpg'
-    const path = `${userId}/${Date.now()}.${ext}`
-    const supabase = createClient()
-    const { error } = await supabase.storage.from('receipts').upload(path, file)
-    if (error) { toast.error('Upload failed: ' + error.message); setUploading(false); return }
-    const { data } = supabase.storage.from('receipts').getPublicUrl(path)
-    onChange(data.publicUrl)
-    setUploading(false)
+    const path = await upload(file)
+    if (path) onChange(path)
+  }
+
+  function remove() {
+    if (value) discard(value)
+    onChange(null)
   }
 
   const labelCls = 'font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]'
@@ -83,10 +75,14 @@ export function ImageAttachment({ value, onChange }: ImageAttachmentProps) {
           <button
             type="button"
             onClick={() => setFullscreen(true)}
+            disabled={!url}
             className="relative flex-shrink-0 group"
             aria-label="View receipt"
           >
-            <img src={value} alt="Receipt" className="w-10 h-10 rounded-xl object-cover" />
+            {url
+              ? <img src={url} alt="Receipt" className="w-10 h-10 rounded-xl object-cover" />
+              : <div className="w-10 h-10 rounded-xl bg-[var(--surface-container-highest)] animate-pulse" />
+            }
             <div className="absolute inset-0 rounded-xl bg-black/0 group-hover:bg-black/30 group-active:bg-black/40 transition-colors flex items-center justify-center">
               <ZoomIn className="w-4 h-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" strokeWidth={1.5} />
             </div>
@@ -94,7 +90,7 @@ export function ImageAttachment({ value, onChange }: ImageAttachmentProps) {
           <span className={`${labelCls} flex-1`}>Receipt attached</span>
           <button
             type="button"
-            onClick={() => onChange(null)}
+            onClick={remove}
             className="w-7 h-7 rounded-full bg-[var(--surface-container-high)] flex items-center justify-center flex-shrink-0"
             aria-label="Remove receipt"
           >
@@ -102,8 +98,17 @@ export function ImageAttachment({ value, onChange }: ImageAttachmentProps) {
           </button>
         </div>
 
-        {fullscreen && <FullscreenViewer src={value} onClose={() => setFullscreen(false)} />}
+        {fullscreen && url && <FullscreenViewer src={url} onClose={() => setFullscreen(false)} />}
       </>
+    )
+  }
+
+  if (uploadsBlocked) {
+    return (
+      <div className="w-full squircle px-5 py-4 flex items-center gap-3 bg-[var(--surface-container-low)]">
+        <CameraOff className="w-4 h-4 text-[var(--on-surface-variant)] flex-shrink-0" strokeWidth={1.5} />
+        <span className={labelCls}>Receipt photos are off in the demo</span>
+      </div>
     )
   }
 
@@ -117,7 +122,7 @@ export function ImageAttachment({ value, onChange }: ImageAttachmentProps) {
         e.preventDefault()
         setDragging(false)
         const f = e.dataTransfer.files?.[0]
-        if (f) upload(f)
+        if (f) attach(f)
       }}
       disabled={uploading}
       className={`w-full squircle px-5 py-4 flex items-center gap-3 transition-colors text-left disabled:cursor-not-allowed ${
@@ -131,7 +136,7 @@ export function ImageAttachment({ value, onChange }: ImageAttachmentProps) {
         className="sr-only"
         onChange={e => {
           const f = e.target.files?.[0]
-          if (f) upload(f)
+          if (f) attach(f)
           e.target.value = ''
         }}
       />

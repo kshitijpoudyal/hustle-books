@@ -49,7 +49,7 @@ export function useExpenses(filters?: ExpenseFilters) {
     date: string
     receipt_image_url: string | null
   }>) {
-    const result = await editExpense(id, data)
+    const result = await editExpense(id, data, entries.find(e => e.id === id))
     if (!result.ok) { toast.error(result.error); return false }
     invalidateCache(cacheKey)
     invalidateCache('dashboard:raw')
