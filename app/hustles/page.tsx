@@ -92,7 +92,7 @@ function HustleForm({ onSubmit, onCancel, submitting }: HustleFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
-        <label className="font-label text-[10px] font-bold tracking-widest text-[var(--on-surface-variant)] uppercase mb-2 block">
+        <label className="font-label text-[11px] font-bold tracking-wider text-[var(--on-surface-variant)] uppercase mb-2 block">
           Name
         </label>
         <input
@@ -100,7 +100,7 @@ function HustleForm({ onSubmit, onCancel, submitting }: HustleFormProps) {
           value={name}
           onChange={e => { setName(e.target.value); setNameError('') }}
           placeholder="e.g. DoorDash, Etsy Shop"
-          className="w-full bg-[var(--surface-container-highest)] border-none rounded-2xl py-4 px-6 focus:ring-2 focus:ring-[var(--primary)]/20 focus:outline-none text-[var(--primary)] font-medium placeholder:text-[var(--on-surface-variant)]/40"
+          className="w-full bg-[var(--surface-container-highest)] border-none rounded-2xl py-4 px-6 focus:ring-2 focus:ring-[var(--primary)]/20 focus:outline-none text-[var(--primary)] font-medium placeholder:text-[var(--on-surface-variant)]"
         />
         {nameError && (
           <p className="text-xs mt-1.5" style={{ color: 'var(--expense)' }}>{nameError}</p>
@@ -108,14 +108,14 @@ function HustleForm({ onSubmit, onCancel, submitting }: HustleFormProps) {
       </div>
 
       <div>
-        <label className="font-label text-[10px] font-bold tracking-widest text-[var(--on-surface-variant)] uppercase mb-2 block">
+        <label className="font-label text-[11px] font-bold tracking-wider text-[var(--on-surface-variant)] uppercase mb-2 block">
           Category
         </label>
         <CategorySelect value={category} onChange={setCategory} />
       </div>
 
       <div>
-        <label className="font-label text-[10px] font-bold tracking-widest text-[var(--on-surface-variant)] uppercase mb-3 block">
+        <label className="font-label text-[11px] font-bold tracking-wider text-[var(--on-surface-variant)] uppercase mb-3 block">
           Color
         </label>
         <div className="flex gap-3 flex-wrap">
@@ -137,7 +137,7 @@ function HustleForm({ onSubmit, onCancel, submitting }: HustleFormProps) {
       </div>
 
       <div>
-        <label className="font-label text-[10px] font-bold tracking-widest text-[var(--on-surface-variant)] uppercase mb-3 block">
+        <label className="font-label text-[11px] font-bold tracking-wider text-[var(--on-surface-variant)] uppercase mb-3 block">
           Icon
         </label>
         <div className="grid grid-cols-6 gap-2">
@@ -192,7 +192,7 @@ function MobileHustleCard({ hustle, income }: { hustle: Hustle; income: number }
           <HustleIcon name={hustle.icon} size={18} strokeWidth={1.5} />
         </div>
         <span
-          className="font-label text-[10px] px-3 py-1 rounded-full font-bold tracking-wider"
+          className="font-label text-[11px] px-3 py-1 rounded-full font-bold tracking-wider"
           style={
             hustle.is_active
               ? { backgroundColor: `${hustle.color}18`, color: hustle.color }
@@ -204,7 +204,7 @@ function MobileHustleCard({ hustle, income }: { hustle: Hustle; income: number }
       </div>
       <h3 className="text-2xl font-bold text-[var(--primary)] mb-1 truncate">{hustle.name}</h3>
       <p className="font-label text-xs text-[var(--on-surface-variant)] uppercase tracking-widest">Total income</p>
-      <p className="text-3xl font-black text-[var(--primary)] mt-2">{formatCurrency(income, 'USD', true)}</p>
+      <p className="text-3xl font-black text-[var(--primary)] mt-2">{formatCurrency(income)}</p>
     </Link>
   )
 }
@@ -228,7 +228,7 @@ function DesktopHustleCard({ hustle, income }: { hustle: Hustle; income: number 
             <HustleIcon name={hustle.icon} size={20} strokeWidth={1.5} />
           </div>
           <span
-            className="font-label text-[10px] uppercase font-bold px-3 py-1 rounded-full tracking-wider"
+            className="font-label text-[11px] uppercase font-bold px-3 py-1 rounded-full tracking-wider"
             style={
               hustle.is_active
                 ? { backgroundColor: `${hustle.color}18`, color: hustle.color }
@@ -243,8 +243,8 @@ function DesktopHustleCard({ hustle, income }: { hustle: Hustle; income: number 
           {hustle.category ? (HUSTLE_CATEGORIES.find(c => c.value === hustle.category)?.label ?? 'No category') : 'No category'}
         </p>
         <div className="mt-auto">
-          <span className="font-label text-[10px] uppercase text-[var(--on-surface-variant)]">Total income</span>
-          <div className="text-2xl font-black text-[var(--primary)]">{formatCurrency(income, 'USD', true)}</div>
+          <span className="font-label text-[11px] uppercase text-[var(--on-surface-variant)]">Total income</span>
+          <div className="text-2xl font-black text-[var(--primary)]">{formatCurrency(income)}</div>
         </div>
       </div>
     </Link>
@@ -345,7 +345,7 @@ export default function HustlesPage() {
             <div>
               <h2 className="text-4xl font-black text-[var(--primary)] tracking-tight">Your Hustles</h2>
               {compareMode && (
-                <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] mt-1">
+                <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-1">
                   Select 2–3 hustles
                 </p>
               )}
@@ -371,10 +371,10 @@ export default function HustlesPage() {
             </div>
           ) : hustles.length === 0 ? (
             <div className="py-16 text-center">
-              <p className="font-label text-[10px] uppercase tracking-[0.06rem] text-[var(--on-surface-variant)]">
+              <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
                 No hustles yet
               </p>
-              <p className="text-sm text-[var(--on-surface-variant)] opacity-50 mt-1 mb-6">
+              <p className="text-sm text-[var(--on-surface-variant)] mt-1 mb-6">
                 Create your first hustle to start tracking
               </p>
               <button
@@ -499,7 +499,7 @@ export default function HustlesPage() {
                   </div>
                   <div className="flex gap-6 items-end">
                     <div className="flex flex-col items-end">
-                      <span className="font-label text-[10px] uppercase text-[var(--on-surface-variant)]">Hustles</span>
+                      <span className="font-label text-[11px] uppercase text-[var(--on-surface-variant)]">Hustles</span>
                       <span className="text-xl font-bold text-[var(--primary)]">{hustles.length}</span>
                     </div>
                     {comparisonEnabled && hustles.length >= 2 && (
@@ -516,7 +516,7 @@ export default function HustlesPage() {
                           {compareMode ? 'Done' : 'Compare'}
                         </button>
                         {compareMode && (
-                          <span className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)]">
+                          <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
                             Select 2–3 hustles
                           </span>
                         )}
@@ -594,7 +594,7 @@ export default function HustlesPage() {
                   </div>
                   <div className="text-center">
                     <h3 className="text-lg font-bold text-[var(--primary)]">Add New Hustle</h3>
-                    <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] mt-1">
+                    <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-1">
                       Track another way you earn
                     </p>
                   </div>
@@ -624,7 +624,7 @@ export default function HustlesPage() {
               <div className="flex items-center gap-3">
                 <h3 className="font-headline font-bold text-[var(--primary)] text-base">Hustle Comparison</h3>
                 <span
-                  className="font-label text-[9px] uppercase tracking-widest px-2.5 py-1 rounded-full"
+                  className="font-label text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-full"
                   style={{ backgroundColor: 'var(--surface-container-high)', color: 'var(--on-surface-variant)' }}
                 >
                   All Time
@@ -670,7 +670,7 @@ export default function HustlesPage() {
                     <div className="rounded-2xl p-3 space-y-3" style={{ backgroundColor: 'var(--surface-container-low)' }}>
                       {/* Income */}
                       <div>
-                        <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] mb-0.5">
+                        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-0.5">
                           Income
                         </p>
                         <p className="font-label font-bold text-sm" style={{ color: 'var(--secondary)' }}>
@@ -680,7 +680,7 @@ export default function HustlesPage() {
 
                       {/* Expenses */}
                       <div>
-                        <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] mb-0.5">
+                        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-0.5">
                           Expenses + goods
                         </p>
                         <p className="font-label font-bold text-sm" style={{ color: 'var(--expense)' }}>
@@ -690,7 +690,7 @@ export default function HustlesPage() {
 
                       {/* Cost Ratio */}
                       <div>
-                        <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] mb-0.5">
+                        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-0.5">
                           Cost Ratio
                         </p>
                         <p className="font-label font-bold text-sm text-[var(--on-surface)]">
@@ -713,7 +713,7 @@ export default function HustlesPage() {
 
                       {/* Net Profit */}
                       <div>
-                        <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] mb-0.5">
+                        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-0.5">
                           Net Profit
                         </p>
                         <p
@@ -747,7 +747,7 @@ export default function HustlesPage() {
               <p className="font-headline font-bold text-lg text-[var(--primary)]">New Hustle</p>
               <button
                 onClick={() => setShowForm(false)}
-                className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] hover:opacity-70"
+                className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] hover:opacity-70"
               >
                 Cancel
               </button>

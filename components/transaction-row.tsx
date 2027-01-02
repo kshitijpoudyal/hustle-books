@@ -3,8 +3,8 @@
 import { useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowUp, ArrowDown, RefreshCw, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
-import { formatCurrency, formatDate, formatMileage } from '@/lib/utils/formatters'
+import { ArrowUp, ArrowDown, RefreshCw, Pencil, Trash2 } from 'lucide-react'
+import { formatCurrency, formatDate, formatMileage, isCurrentYear } from '@/lib/utils/formatters'
 import { calcNetMargin } from '@/lib/utils/calculations'
 import { EXPENSE_CATEGORIES } from '@/lib/utils/constants'
 import { useFeatureFlags } from '@/lib/context/feature-flags-context'
@@ -86,12 +86,12 @@ export function MobileTransactionRow({ entry, variant = 'detailed', onDelete }: 
           {hustleColorBadgesEnabled && isIncome && inc?.hustle?.color && categoryText && (
             <span className="w-2 h-2 rounded-full flex-shrink-0 inline-block" style={{ backgroundColor: inc.hustle.color }} />
           )}
-          <p className="font-label text-[10px] uppercase tracking-[0.06rem] text-[var(--on-surface-variant)] opacity-70">
+          <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
             {categoryText ? `${categoryText} · ` : ''}{formatDate(entry.date, 'short')}
           </p>
         </div>
         {meta && (
-          <p className="font-label text-[9px] uppercase tracking-[0.05rem] mt-0.5" style={{ color: 'var(--on-surface-variant)', opacity: 0.5 }}>
+          <p className="font-label text-[11px] uppercase tracking-wider mt-0.5" style={{ color: 'var(--on-surface-variant)' }}>
             {meta}
           </p>
         )}
@@ -102,10 +102,10 @@ export function MobileTransactionRow({ entry, variant = 'detailed', onDelete }: 
           className="font-headline font-bold text-sm tabular-nums"
           style={{ color: isIncome ? 'var(--secondary)' : 'var(--expense)' }}
         >
-          {isIncome ? '+' : '−'}{formatCurrency(Number(entry.amount), 'USD', true)}
+          {isIncome ? '+' : '−'}{formatCurrency(Number(entry.amount))}
         </p>
         <p
-          className="font-label text-[9px] uppercase tracking-[0.06rem] mt-0.5"
+          className="font-label text-[11px] uppercase tracking-wider mt-0.5"
           style={{ color: isIncome ? 'var(--secondary)' : 'var(--expense)' }}
         >
           {isIncome ? 'Income' : 'Expense'}
@@ -138,7 +138,7 @@ export function MobileTransactionRow({ entry, variant = 'detailed', onDelete }: 
             style={{ backgroundColor: 'var(--primary)', color: 'var(--surface)' }}
           >
             <Pencil className="w-4 h-4" strokeWidth={1.5} />
-            <span className="font-label text-[8px] uppercase tracking-widest opacity-80">Edit</span>
+            <span className="font-label text-[11px] uppercase tracking-wider opacity-80">Edit</span>
           </Link>
           <button
             type="button"
@@ -148,7 +148,7 @@ export function MobileTransactionRow({ entry, variant = 'detailed', onDelete }: 
             style={{ backgroundColor: 'var(--expense)', color: 'var(--surface)' }}
           >
             <Trash2 className="w-4 h-4" strokeWidth={1.5} />
-            <span className="font-label text-[8px] uppercase tracking-widest opacity-80">Delete</span>
+            <span className="font-label text-[11px] uppercase tracking-wider opacity-80">Delete</span>
           </button>
         </>
       )}
@@ -306,8 +306,11 @@ export function DesktopTransactionRow({ entry, variant = 'detailed' }: Transacti
     >
       {/* Date */}
       <div className="w-12 text-center flex-shrink-0">
-        <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">{monthShort}</p>
+        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">{monthShort}</p>
         <p className="font-headline font-bold text-lg leading-none text-[var(--on-surface)]">{dayNum}</p>
+        {!isCurrentYear(date) && (
+          <p className="font-label text-[11px] text-[var(--on-surface-variant)] mt-0.5">{date.getFullYear()}</p>
+        )}
       </div>
 
       {/* Color dot — detailed only */}
@@ -319,7 +322,7 @@ export function DesktopTransactionRow({ entry, variant = 'detailed' }: Transacti
       {variant === 'detailed' && (
         <div className="w-28 flex-shrink-0 min-w-0">
           {category && (
-            <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] truncate">{category}</p>
+            <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] truncate">{category}</p>
           )}
         </div>
       )}
@@ -328,7 +331,7 @@ export function DesktopTransactionRow({ entry, variant = 'detailed' }: Transacti
       <div className="flex-1 min-w-0">
         <p className="font-headline font-semibold text-[var(--on-surface)] text-sm truncate">{label}</p>
         {meta && (
-          <p className="font-label text-[10px] uppercase tracking-[0.05rem] text-[var(--on-surface-variant)] opacity-60 mt-0.5">{meta}</p>
+          <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5">{meta}</p>
         )}
       </div>
 
@@ -338,19 +341,9 @@ export function DesktopTransactionRow({ entry, variant = 'detailed' }: Transacti
           className="font-headline font-bold text-sm tabular-nums"
           style={{ color: isIncome ? 'var(--secondary)' : 'var(--expense)' }}
         >
-          {isIncome ? '+' : '−'}{formatCurrency(Number(entry.amount), 'USD', true)}
+          {isIncome ? '+' : '−'}{formatCurrency(Number(entry.amount))}
         </p>
       </div>
-
-      {/* More button — detailed only */}
-      {variant === 'detailed' && (
-        <button
-          className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[var(--surface-container-high)]"
-          onClick={e => e.preventDefault()}
-        >
-          <MoreHorizontal className="w-4 h-4 text-[var(--on-surface-variant)]" />
-        </button>
-      )}
     </Link>
   )
 }

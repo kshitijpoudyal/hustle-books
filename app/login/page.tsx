@@ -19,7 +19,7 @@ const LINK_ERRORS: Record<string, string> = {
 }
 
 const inputClass =
-  'w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg px-3 py-2.5 text-sm text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)] placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[var(--secondary)] transition-shadow'
+  'w-full bg-[var(--surface-container-highest)] border-none rounded-full px-5 py-3.5 text-base text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20'
 
 function authRedirectUrl(next: string) {
   return `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`
@@ -168,7 +168,7 @@ function LoginForm() {
   const submitLabel = mode === 'login' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Send reset link'
 
   return (
-    <div className="min-h-screen bg-[var(--surface-container-lowest)] flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-[var(--surface)] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-[960px] grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-center">
 
         {/* ── Brand ── */}
@@ -179,7 +179,7 @@ function LoginForm() {
           </div>
 
           <div>
-            <h1 className="text-4xl lg:text-5xl font-bold text-[var(--on-surface)] leading-tight tracking-tight">
+            <h1 className="font-headline text-4xl lg:text-5xl font-black text-[var(--primary)] leading-tight tracking-tight">
               {heading}
             </h1>
             <p className="text-base text-[var(--on-surface-variant)] mt-3 max-w-sm leading-relaxed">
@@ -189,21 +189,21 @@ function LoginForm() {
         </div>
 
         {/* ── Auth card ── */}
-        <div className="bg-[var(--surface)] rounded-2xl border border-[var(--border)] shadow-sm p-8">
-          <h2 className="text-lg font-semibold text-[var(--on-surface)] mb-6">{cardTitle}</h2>
+        <div className="bg-[var(--surface-container-low)] squircle p-6 sm:p-8 shadow-[0_12px_32px_rgba(30,58,95,0.06)]">
+          <h2 className="font-headline text-xl font-bold text-[var(--primary)] mb-6">{cardTitle}</h2>
 
           {/* Success / pending banner */}
           {notice && (
-            <div role="status" className="mb-5 rounded-xl p-4" style={{ backgroundColor: 'rgba(0,106,104,0.08)', border: '1px solid rgba(0,106,104,0.2)' }}>
-              <p className="font-label text-[10px] uppercase tracking-widest mb-1" style={{ color: 'var(--secondary)' }}>{notice.title}</p>
+            <div role="status" className="mb-6 rounded-3xl p-5" style={{ backgroundColor: 'rgba(0,106,104,0.08)' }}>
+              <p className="font-label text-[11px] uppercase tracking-wider mb-1" style={{ color: 'var(--secondary)' }}>{notice.title}</p>
               <p className="text-sm text-[var(--on-surface)]">{notice.body}</p>
             </div>
           )}
 
           {/* Demo credentials banner */}
           {mode === 'login' && (
-            <div className="mb-5 rounded-xl p-4" style={{ backgroundColor: 'rgba(44,166,164,0.08)', border: '1px solid rgba(44,166,164,0.2)' }}>
-              <p className="font-label text-[10px] uppercase tracking-widest mb-2" style={{ color: 'var(--secondary)' }}>Try the demo</p>
+            <div className="mb-6 rounded-3xl p-5" style={{ backgroundColor: 'rgba(44,166,164,0.08)' }}>
+              <p className="font-label text-[11px] uppercase tracking-wider mb-2" style={{ color: 'var(--secondary)' }}>Try the demo</p>
               <div className="space-y-0.5 mb-3">
                 <p className="text-sm text-[var(--on-surface)]"><span className="text-[var(--on-surface-variant)] text-xs">Email</span> · {DEMO_EMAIL}</p>
                 <p className="text-sm text-[var(--on-surface)]"><span className="text-[var(--on-surface-variant)] text-xs">Password</span> · {DEMO_PASSWORD}</p>
@@ -212,7 +212,7 @@ function LoginForm() {
                 type="button"
                 onClick={fillDemo}
                 data-count="Filled in demo login"
-                className="w-full py-2 rounded-lg text-sm font-medium transition-opacity hover:opacity-80"
+                className="w-full min-h-11 rounded-full text-sm font-headline font-bold transition-opacity hover:opacity-80"
                 style={{ backgroundColor: 'rgba(44,166,164,0.15)', color: 'var(--secondary)' }}
               >
                 Use demo login
@@ -223,7 +223,7 @@ function LoginForm() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'signup' && (
               <div>
-                <label htmlFor="full-name" className="block text-sm font-medium text-[var(--on-surface)] mb-1.5">Full name</label>
+                <label htmlFor="full-name" className="block font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-2">Full name</label>
                 <input
                   id="full-name"
                   type="text"
@@ -238,7 +238,7 @@ function LoginForm() {
             )}
 
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-[var(--on-surface)] mb-1.5">Email</label>
+              <label htmlFor="email" className="block font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-2">Email</label>
               <input
                 id="email"
                 type="email"
@@ -257,7 +257,7 @@ function LoginForm() {
             {mode !== 'forgot' && (
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="password" className="block text-sm font-medium text-[var(--on-surface)]">Password</label>
+                  <label htmlFor="password" className="block font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">Password</label>
                   {mode === 'login' && (
                     <button
                       type="button"
@@ -289,7 +289,7 @@ function LoginForm() {
             )}
 
             {error && (
-              <div role="alert" className="text-sm text-[var(--expense)] bg-[var(--expense)]/10 rounded-lg px-3 py-2.5">
+              <div role="alert" className="text-sm text-[var(--expense)] bg-[var(--expense)]/10 rounded-3xl px-5 py-3">
                 <p>{error}</p>
                 {unconfirmedEmail && (
                   <button
@@ -308,7 +308,7 @@ function LoginForm() {
               type="submit"
               data-count={mode === 'login' ? 'Pressed sign in' : mode === 'signup' ? 'Pressed create account' : undefined}
               disabled={loading}
-              className="w-full mt-2 py-2.5 rounded-lg text-sm font-medium text-[var(--on-primary)] bg-[var(--primary)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity flex items-center justify-center gap-2"
+              className="w-full mt-2 min-h-12 rounded-full font-headline font-bold text-[var(--on-primary)] bg-[var(--primary)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity flex items-center justify-center gap-2"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               {submitLabel}

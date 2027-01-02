@@ -80,7 +80,7 @@ export default function EarningsHeatmap() {
             <ChevronLeft size={14} strokeWidth={1.5} />
           </button>
           <span
-            className="font-label text-[10px] uppercase tracking-widest text-center"
+            className="font-label text-[11px] uppercase tracking-wider text-center"
             style={{ color: 'var(--on-surface-variant)', minWidth: '7rem' }}
           >
             {monthLabel}
@@ -103,8 +103,8 @@ export default function EarningsHeatmap() {
         {DAY_LABELS.map(d => (
           <div
             key={d}
-            className="text-center font-label text-[8px] uppercase tracking-widest pb-1"
-            style={{ color: 'var(--on-surface-variant)', opacity: 0.45 }}
+            className="text-center font-label text-[11px] uppercase tracking-wider pb-1"
+            style={{ color: 'var(--on-surface-variant)' }}
           >
             {d}
           </div>
@@ -164,8 +164,8 @@ export default function EarningsHeatmap() {
       {/* Legend */}
       <div className="flex items-center justify-end gap-1.5 mt-3">
         <span
-          className="font-label text-[8px] uppercase tracking-widest mr-1"
-          style={{ color: 'var(--on-surface-variant)', opacity: 0.45 }}
+          className="font-label text-[11px] uppercase tracking-wider mr-1"
+          style={{ color: 'var(--on-surface-variant)' }}
         >
           Less
         </span>
@@ -177,8 +177,8 @@ export default function EarningsHeatmap() {
           />
         ))}
         <span
-          className="font-label text-[8px] uppercase tracking-widest ml-1"
-          style={{ color: 'var(--on-surface-variant)', opacity: 0.45 }}
+          className="font-label text-[11px] uppercase tracking-wider ml-1"
+          style={{ color: 'var(--on-surface-variant)' }}
         >
           More
         </span>

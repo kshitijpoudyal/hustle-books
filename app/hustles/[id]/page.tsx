@@ -11,6 +11,7 @@ import { summarizeProfit } from '@/lib/utils/calculations'
 import { HUSTLE_COLORS, HUSTLE_ICONS, HUSTLE_CATEGORIES } from '@/lib/utils/constants'
 import { HustleIcon } from '@/lib/utils/hustle-icons'
 import { MobileTransactionRow, DesktopTransactionRow, MobileTransactionRowSkeleton } from '@/components/transaction-row'
+import FieldError from '@/components/shared/field-error'
 import StatCard from '@/components/shared/stat-card'
 import { useProfitSettings } from '@/lib/hooks/use-profit-settings'
 import type { HustleCategory } from '@/lib/utils/constants'
@@ -47,6 +48,7 @@ function CategoryPicker({ value, onChange }: { value: HustleCategory | null; onC
 
 interface ConfigFormProps {
   name: string
+  nameError?: string
   color: string
   icon: string
   category: HustleCategory | null
@@ -58,28 +60,28 @@ interface ConfigFormProps {
   onSave: () => void
 }
 
-function ConfigForm({ name, color, icon, category, saving, onNameChange, onColorChange, onIconChange, onCategoryChange, onSave }: ConfigFormProps) {
+function ConfigForm({ name, nameError, color, icon, category, saving, onNameChange, onColorChange, onIconChange, onCategoryChange, onSave }: ConfigFormProps) {
   return (
     <div className="space-y-8">
       {/* Name */}
       <div>
-        <label className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] block mb-2">
+        <label className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] block mb-2">
           Hustle Name
         </label>
         <input
           type="text"
           value={name}
           onChange={e => onNameChange(e.target.value)}
-          className="w-full bg-transparent border-b-2 py-3 text-2xl font-bold focus:outline-none transition-colors text-[var(--primary)]"
-          style={{ borderColor: 'var(--outline-variant)' }}
-          onFocus={e => (e.currentTarget.style.borderColor = 'var(--primary)')}
-          onBlur={e => (e.currentTarget.style.borderColor = 'var(--outline-variant)')}
+          aria-label="Name"
+          aria-invalid={!!nameError}
+          className="w-full bg-[var(--surface-container-highest)] border-none rounded-full py-4 px-6 text-lg font-bold focus:ring-2 focus:ring-[var(--primary)]/20 focus:outline-none text-[var(--primary)]"
         />
+        <FieldError message={nameError} />
       </div>
 
       {/* Category */}
       <div>
-        <label className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] block mb-3">
+        <label className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] block mb-3">
           Category
         </label>
         <CategoryPicker value={category} onChange={onCategoryChange} />
@@ -87,7 +89,7 @@ function ConfigForm({ name, color, icon, category, saving, onNameChange, onColor
 
       {/* Color */}
       <div>
-        <label className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] block mb-4">
+        <label className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] block mb-4">
           Color
         </label>
         <div className="flex gap-3 flex-wrap">
@@ -111,7 +113,7 @@ function ConfigForm({ name, color, icon, category, saving, onNameChange, onColor
 
       {/* Icon */}
       <div>
-        <label className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] block mb-4">
+        <label className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] block mb-4">
           Icon
         </label>
         <div className="grid grid-cols-4 gap-3">
@@ -137,7 +139,7 @@ function ConfigForm({ name, color, icon, category, saving, onNameChange, onColor
         type="button"
         onClick={onSave}
         disabled={saving}
-        className="w-full py-4 rounded-full text-white font-label text-[10px] font-bold tracking-widest uppercase disabled:opacity-50 active:scale-95 transition-all"
+        className="w-full py-4 rounded-full text-white font-label text-[11px] font-bold tracking-wider uppercase disabled:opacity-50 active:scale-95 transition-all"
         style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
       >
         {saving ? 'Saving…' : 'Save changes'}
@@ -179,6 +181,8 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
   const [showStatusConfirm, setShowStatusConfirm] = useState(false)
   const [updatingStatus, setUpdatingStatus] = useState(false)
 
+  const [nameError, setNameError] = useState('')
+
   // Delete confirmation
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -217,14 +221,16 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
   useEffect(() => { load() }, [load])
 
   async function handleSave() {
-    if (!editName.trim()) { toast.error('Name is required'); return }
+    if (!editName.trim()) { setNameError('Name is required'); return false }
+    setNameError('')
     setSaving(true)
     const supabase = createClient()
     const { error } = await supabase.from('hustles').update({ name: editName.trim(), color: editColor, icon: editIcon, category: editCategory }).eq('id', id)
     setSaving(false)
-    if (error) { toast.error(saveErrorMessage(error)); return }
+    if (error) { toast.error(saveErrorMessage(error)); return false }
     toast.success('Hustle updated')
     await load()
+    return true
   }
 
   async function handleDelete() {
@@ -403,10 +409,10 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
 
               {entries.length === 0 ? (
                 <div className="py-12 text-center">
-                  <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-50">No entries yet</p>
+                  <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">No entries yet</p>
                   <Link
                     href="/log"
-                    className="mt-4 inline-block px-6 py-3 rounded-full font-label text-[10px] uppercase tracking-wider text-white"
+                    className="mt-4 inline-block px-6 py-3 rounded-full font-label text-[11px] uppercase tracking-wider text-white"
                     style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
                   >
                     Log Entry
@@ -460,7 +466,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
                 <h2 className="text-6xl font-black text-[var(--primary)] tracking-tight mb-2">{hustle.name}</h2>
                 <div className="flex items-center gap-4">
                   <span
-                    className="flex items-center gap-1.5 px-4 py-1 rounded-full text-white font-label text-[10px] font-bold tracking-widest uppercase"
+                    className="flex items-center gap-1.5 px-4 py-1 rounded-full text-white font-label text-[11px] font-bold tracking-wider uppercase"
                     style={{ backgroundColor: hustle.is_active ? 'var(--secondary)' : 'var(--on-surface-variant)' }}
                   >
                     {hustle.is_active
@@ -549,7 +555,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
 
               {entries.length === 0 ? (
                 <div className="py-12 text-center">
-                  <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-50">No entries yet</p>
+                  <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">No entries yet</p>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -580,7 +586,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
                   style={{ backgroundColor: '#69d8d5' }}
                 />
                 <div className="relative z-10">
-                  <span className="font-label text-[10px] font-bold tracking-[0.1rem] uppercase mb-2 block text-white/60">
+                  <span className="font-label text-[11px] font-bold tracking-wider uppercase mb-2 block text-white/60">
                     All-time result
                   </span>
                   <h4 className="text-3xl font-black text-white leading-tight">
@@ -617,7 +623,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
               <p className="font-headline font-bold text-lg text-[var(--primary)]">Edit Hustle</p>
               <button
                 onClick={() => setShowEditForm(false)}
-                className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] hover:opacity-70"
+                className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] hover:opacity-70"
               >
                 Cancel
               </button>
@@ -628,11 +634,12 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
               icon={editIcon}
               category={editCategory}
               saving={saving}
-              onNameChange={setEditName}
+              onNameChange={v => { setEditName(v); setNameError('') }}
               onColorChange={setEditColor}
               onIconChange={setEditIcon}
               onCategoryChange={setEditCategory}
-              onSave={async () => { await handleSave(); setShowEditForm(false) }}
+              nameError={nameError}
+              onSave={async () => { if (await handleSave()) setShowEditForm(false) }}
             />
           </div>
         </div>
@@ -661,7 +668,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
             <div className="flex gap-3">
               <button
                 onClick={() => setShowStatusConfirm(false)}
-                className="flex-1 py-4 squircle font-label text-[10px] font-bold uppercase tracking-widest"
+                className="flex-1 py-4 squircle font-label text-[11px] font-bold uppercase tracking-wider"
                 style={{ backgroundColor: 'var(--surface-container-high)', color: 'var(--on-surface-variant)' }}
               >
                 Cancel
@@ -669,7 +676,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
               <button
                 onClick={handleStatusChange}
                 disabled={updatingStatus}
-                className="flex-1 py-4 squircle font-label text-[10px] font-bold uppercase tracking-widest text-white disabled:opacity-50 flex items-center justify-center gap-2"
+                className="flex-1 py-4 squircle font-label text-[11px] font-bold uppercase tracking-wider text-white disabled:opacity-50 flex items-center justify-center gap-2"
                 style={{ backgroundColor: hustle.is_active ? 'var(--on-surface-variant)' : 'var(--secondary)' }}
               >
                 {hustle.is_active
@@ -702,7 +709,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
             <div className="flex gap-3">
               <button
                 onClick={() => setShowDeleteConfirm(false)}
-                className="flex-1 py-4 squircle font-label text-[10px] font-bold uppercase tracking-widest"
+                className="flex-1 py-4 squircle font-label text-[11px] font-bold uppercase tracking-wider"
                 style={{ backgroundColor: 'var(--surface-container-high)', color: 'var(--on-surface-variant)' }}
               >
                 Cancel
@@ -710,7 +717,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
               <button
                 onClick={handleDelete}
                 disabled={deleting}
-                className="flex-1 py-4 squircle font-label text-[10px] font-bold uppercase tracking-widest text-white disabled:opacity-50"
+                className="flex-1 py-4 squircle font-label text-[11px] font-bold uppercase tracking-wider text-white disabled:opacity-50"
                 style={{ backgroundColor: 'var(--expense)' }}
               >
                 {deleting ? 'Deleting…' : 'Delete hustle'}

@@ -59,7 +59,7 @@ function CustomTooltip({ active, payload, label, colors }: any) {
       className="px-4 py-3 rounded-2xl"
       style={{ background: colors.tooltipBg, boxShadow: colors.tooltipShadow, backdropFilter: 'blur(10px)' }}
     >
-      <p className="font-label text-[9px] uppercase tracking-widest mb-2" style={{ color: colors.tooltipLabel }}>
+      <p className="font-label text-[11px] uppercase tracking-wider mb-2" style={{ color: colors.tooltipLabel }}>
         {label}
       </p>
       {income && (
@@ -110,7 +110,7 @@ export default function AllRangeChart({ data, loading, tall, theme = 'light', em
     return (
       <div className="flex flex-col items-center justify-center" style={{ height: chartHeight }}>
         <p
-          className="font-label text-[10px] uppercase tracking-widest opacity-40"
+          className="font-label text-[11px] uppercase tracking-wider"
           style={{ color: theme === 'dark' ? '#fff' : 'var(--on-surface-variant)' }}
         >
           {emptyText}

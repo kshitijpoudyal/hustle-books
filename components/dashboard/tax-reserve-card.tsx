@@ -69,7 +69,7 @@ export default function TaxReserveCard({
           />
         </div>
         <span
-          className="font-label text-[10px] uppercase tracking-widest px-3 py-1 rounded-full"
+          className="font-label text-[11px] uppercase tracking-wider px-3 py-1 rounded-full"
           style={{
             background: 'rgba(255,255,255,0.2)',
             color: 'var(--tertiary-container)',
@@ -81,7 +81,7 @@ export default function TaxReserveCard({
 
       {/* Label */}
       <p
-        className="font-label text-[10px] uppercase tracking-widest mb-1"
+        className="font-label text-[11px] uppercase tracking-wider mb-1"
         style={{ color: `color-mix(in srgb, var(--tertiary-container) 70%, transparent)` }}
       >
         Tax Reserve
@@ -120,7 +120,7 @@ export default function TaxReserveCard({
           </div>
           <div className="flex justify-end mt-1">
             <span
-              className="font-label text-[10px] uppercase tracking-widest"
+              className="font-label text-[11px] uppercase tracking-wider"
               style={{ color: `color-mix(in srgb, var(--tertiary-container) 70%, transparent)` }}
             >
               {reservePercent.toFixed(0)}% reserved
@@ -132,7 +132,7 @@ export default function TaxReserveCard({
       {/* Non-taxable note */}
       {nonTaxableIncome > 0 && (
         <p
-          className="font-label text-[10px] mb-3"
+          className="font-label text-[11px] mb-3"
           style={{ color: `color-mix(in srgb, var(--tertiary-container) 60%, transparent)` }}
         >
           + {formatCurrency(nonTaxableIncome)} non-taxable

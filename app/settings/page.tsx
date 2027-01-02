@@ -21,7 +21,7 @@ import {
 import type { Profile } from '@/lib/types'
 
 // ── Shared label style ────────────────────────────────────────────────────────
-const labelCls = 'font-label text-[10px] text-[var(--on-surface-variant)] uppercase tracking-widest block mb-2'
+const labelCls = 'font-label text-[11px] text-[var(--on-surface-variant)] uppercase tracking-wider block mb-2'
 const roundInput = 'w-full bg-[var(--surface-container-highest)] border-none rounded-full px-6 py-4 text-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-container)] focus:outline-none'
 const squircleInput = 'w-full bg-[var(--surface-container-highest)] border-none squircle py-3 px-5 text-[var(--on-surface)] focus:ring-2 focus:ring-[var(--primary)] focus:outline-none'
 
@@ -130,6 +130,13 @@ export default function SettingsPage() {
     if (nameOk && vehicleOk) toast.success('Settings saved')
   }
 
+  // Links such as /settings#depreciation. Both layouts are in the page, so pick the visible one.
+  useEffect(() => {
+    if (loading || !window.location.hash) return
+    const targets = document.querySelectorAll<HTMLElement>(`[data-section="${window.location.hash.slice(1)}"]`)
+    Array.from(targets).find(t => t.offsetParent !== null)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [loading])
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[var(--surface)] pb-32">
@@ -205,21 +212,21 @@ export default function SettingsPage() {
                   <div className="absolute -right-12 -top-12 w-48 h-48 rounded-full blur-3xl" style={{ backgroundColor: 'rgba(255,255,255,0.05)' }} />
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-8 relative z-10">
                     <div className="space-y-1">
-                      <span className="font-label uppercase tracking-widest text-[10px] text-white/60 block">Gas/Gal</span>
+                      <span className="font-label uppercase tracking-wider text-[11px] text-white/60 block">Gas/Gal</span>
                       <span className="text-2xl font-black block">{formatGasPrice(activeSnapshot.gas_price)}</span>
                     </div>
                     <div className="space-y-1">
-                      <span className="font-label uppercase tracking-widest text-[10px] text-white/60 block">Avg MPG</span>
+                      <span className="font-label uppercase tracking-wider text-[11px] text-white/60 block">Avg MPG</span>
                       <span className="text-2xl font-black block">{formatMpg(activeSnapshot.mpg)}</span>
                     </div>
                     <div className="space-y-1">
-                      <span className="font-label uppercase tracking-widest text-[10px] text-white/60 block">IRS Rate</span>
+                      <span className="font-label uppercase tracking-wider text-[11px] text-white/60 block">IRS Rate</span>
                       <span className="text-2xl font-black block" style={{ color: 'var(--secondary-container)' }}>
                         {formatIrsRate(activeSnapshot.irs_rate)}
                       </span>
                     </div>
                     <div className="space-y-1">
-                      <span className="font-label uppercase tracking-widest text-[10px] text-white/60 block">Depreciation</span>
+                      <span className="font-label uppercase tracking-wider text-[11px] text-white/60 block">Depreciation</span>
                       <div className="flex items-center gap-1">
                         {activeSnapshot.depreciation_per_mile === 0 && (
                           <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" strokeWidth={1.5} />
@@ -235,12 +242,12 @@ export default function SettingsPage() {
                     style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}
                   >
                     <div>
-                      <span className="font-label uppercase tracking-widest text-[10px] text-white/60 block">Tax set-aside</span>
+                      <span className="font-label uppercase tracking-wider text-[11px] text-white/60 block">Tax set-aside</span>
                       <span className="text-4xl font-black">{formatTaxRate(activeSnapshot.tax_rate)}</span>
                     </div>
                     <button
                       onClick={() => router.push('/rates')}
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-full font-label text-[10px] uppercase tracking-widest font-bold text-white/80 hover:text-white transition-colors"
+                      className="flex items-center gap-2 px-5 py-2.5 rounded-full font-label text-[11px] uppercase tracking-wider font-bold text-white/80 hover:text-white transition-colors"
                       style={{ backgroundColor: 'rgba(255,255,255,0.1)' }}
                     >
                       Manage Rates
@@ -253,7 +260,7 @@ export default function SettingsPage() {
                   className="text-white rounded-[2rem] p-8"
                   style={{ backgroundColor: 'var(--primary)' }}
                 >
-                  <p className="text-white/60 mb-4 font-label text-[10px] uppercase tracking-widest">No rates set</p>
+                  <p className="text-white/60 mb-4 font-label text-[11px] uppercase tracking-wider">No rates set</p>
                   <button
                     onClick={() => router.push('/rates')}
                     className="px-5 py-2.5 rounded-full text-[var(--primary)] font-semibold bg-white text-sm hover:opacity-90"
@@ -316,7 +323,7 @@ export default function SettingsPage() {
           </section>
 
           {/* Depreciation calculator */}
-          <section className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+          <section data-section="depreciation" className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
             <div className="md:col-span-4">
               <h2 className="font-headline font-extrabold text-3xl tracking-tight text-[var(--primary)]">Depreciation Calculator</h2>
               <p className="text-[var(--on-surface-variant)] mt-2 font-body text-sm">Work out how much value your vehicle loses per mile.</p>
@@ -394,7 +401,7 @@ export default function SettingsPage() {
                 <div className="text-left">
                   <p className="font-label text-sm font-bold text-[var(--primary)]">Show calculator button</p>
                   <p className="font-body text-xs text-[var(--on-surface-variant)] mt-1">
-                    Display a floating calculator button on every page.
+                    Show a calculator next to the amount when you log an entry.
                   </p>
                 </div>
                 <div
@@ -576,12 +583,12 @@ export default function SettingsPage() {
                     style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}
                   >
                     <div>
-                      <span className="font-label uppercase tracking-widest text-[10px] text-white/60 block">Tax set-aside</span>
+                      <span className="font-label uppercase tracking-wider text-[11px] text-white/60 block">Tax set-aside</span>
                       <span className="text-3xl font-black">{formatTaxRate(activeSnapshot.tax_rate)}</span>
                     </div>
                     <button
                       onClick={() => router.push('/rates')}
-                      className="px-4 py-2 rounded-full font-label text-[9px] uppercase tracking-widest text-white/80 hover:text-white transition-colors"
+                      className="px-4 py-2 rounded-full font-label text-[11px] uppercase tracking-wider text-white/80 hover:text-white transition-colors"
                       style={{ backgroundColor: 'rgba(255,255,255,0.1)' }}
                     >
                       Manage →
@@ -593,7 +600,7 @@ export default function SettingsPage() {
                   className="squircle p-8 text-white"
                   style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
                 >
-                  <p className="text-white/60 font-label text-[10px] uppercase tracking-widest mb-4">No rates set</p>
+                  <p className="text-white/60 font-label text-[11px] uppercase tracking-wider mb-4">No rates set</p>
                   <button
                     onClick={() => router.push('/rates')}
                     className="px-5 py-2.5 rounded-full bg-white text-[var(--primary)] font-semibold text-sm"
@@ -639,7 +646,7 @@ export default function SettingsPage() {
                         onChange={e => setVehicleOdometer(e.target.value)}
                         className={`${squircleInput} font-mono text-lg tracking-widest pr-20`}
                       />
-                      <span className="absolute right-6 top-1/2 -translate-y-1/2 font-label text-[10px] text-[var(--on-surface-variant)]">
+                      <span className="absolute right-6 top-1/2 -translate-y-1/2 font-label text-[11px] text-[var(--on-surface-variant)]">
                         MILES
                       </span>
                     </div>
@@ -668,7 +675,7 @@ export default function SettingsPage() {
           </div>
 
           {/* Depreciation calculator */}
-          <section className="mt-8">
+          <section data-section="depreciation" className="mt-8">
             <h2 className="font-headline font-extrabold text-3xl tracking-tight text-[var(--primary)] mb-4">Depreciation Calculator</h2>
             <div className="bg-[var(--surface-container-low)] squircle p-8">
               <p className="font-body text-sm text-[var(--on-surface-variant)] mb-6">Work out how much value your vehicle loses per mile.</p>
@@ -726,7 +733,7 @@ export default function SettingsPage() {
               <div>
                 <p className="font-headline font-bold text-[var(--primary)]">Show calculator button</p>
                 <p className="font-body text-sm text-[var(--on-surface-variant)] mt-1">
-                  Display a floating calculator button on every page for quick access.
+                  Show a calculator next to the amount when you log an entry.
                 </p>
               </div>
               <button

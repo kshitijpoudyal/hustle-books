@@ -70,8 +70,8 @@ export default function GoalForm({ goal, defaultType, defaultHustleId, hustles, 
   }
 
   const inputClass = "w-full bg-[var(--surface-container-low)] rounded-2xl py-3 px-4 focus:ring-2 focus:ring-[var(--primary)]/20 focus:outline-none font-body text-sm text-[var(--on-surface)]"
-  const labelClass = "font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] block mb-2"
-  const errorClass = "font-label text-[10px] mt-1" 
+  const labelClass = "font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] block mb-2"
+  const errorClass = "font-label text-[11px] mt-1" 
 
   return (
     <div className="fixed inset-0 z-50 flex items-end lg:items-center justify-center">
@@ -80,7 +80,7 @@ export default function GoalForm({ goal, defaultType, defaultHustleId, hustles, 
 
       {/* Sheet */}
       <div
-        className="relative w-full lg:max-w-md lg:mx-4 squircle overflow-hidden"
+        className="relative w-full lg:max-w-md lg:mx-4 squircle overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200"
         style={{
           backgroundColor: 'var(--surface)',
           boxShadow: '0 -12px 48px rgba(30,58,95,0.12)',
@@ -101,7 +101,7 @@ export default function GoalForm({ goal, defaultType, defaultHustleId, hustles, 
             </h2>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-xl flex items-center justify-center hover:bg-[var(--surface-container-high)] transition-colors"
+              aria-label="Close" className="w-11 h-11 rounded-full flex items-center justify-center hover:bg-[var(--surface-container-high)] transition-colors"
             >
               <X className="w-4 h-4 text-[var(--on-surface-variant)]" strokeWidth={1.5} />
             </button>
@@ -156,7 +156,7 @@ export default function GoalForm({ goal, defaultType, defaultHustleId, hustles, 
                       key={t}
                       type="button"
                       onClick={() => setType(t)}
-                      className="flex-1 py-2.5 rounded-full font-label text-[10px] uppercase tracking-widest transition-all"
+                      className="flex-1 py-2.5 rounded-full font-label text-[11px] uppercase tracking-wider transition-all"
                       style={type === t
                         ? { backgroundColor: 'var(--primary)', color: 'white' }
                         : { color: 'var(--on-surface-variant)' }}
@@ -192,7 +192,7 @@ export default function GoalForm({ goal, defaultType, defaultHustleId, hustles, 
               <label className={labelClass}>Timeframe (optional)</label>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <p className="font-label text-[9px] uppercase tracking-widest mb-1.5" style={{ color: 'var(--on-surface-variant)' }}>Start</p>
+                  <p className="font-label text-[11px] uppercase tracking-wider mb-1.5" style={{ color: 'var(--on-surface-variant)' }}>Start</p>
                   <input
                     type="date"
                     value={timeframeStart}
@@ -202,7 +202,7 @@ export default function GoalForm({ goal, defaultType, defaultHustleId, hustles, 
                   />
                 </div>
                 <div>
-                  <p className="font-label text-[9px] uppercase tracking-widest mb-1.5" style={{ color: 'var(--on-surface-variant)' }}>End</p>
+                  <p className="font-label text-[11px] uppercase tracking-wider mb-1.5" style={{ color: 'var(--on-surface-variant)' }}>End</p>
                   <input
                     type="date"
                     value={timeframeEnd}
@@ -213,7 +213,7 @@ export default function GoalForm({ goal, defaultType, defaultHustleId, hustles, 
                 </div>
               </div>
               {errors.timeframe && <p className={errorClass} style={{ color: 'var(--expense)' }}>{errors.timeframe}</p>}
-              <p className="font-label text-[9px] uppercase tracking-widest mt-1.5 opacity-50" style={{ color: 'var(--on-surface-variant)' }}>
+              <p className="font-label text-[11px] uppercase tracking-wider mt-1.5" style={{ color: 'var(--on-surface-variant)' }}>
                 Leave blank to track all-time income
               </p>
             </div>
@@ -222,7 +222,7 @@ export default function GoalForm({ goal, defaultType, defaultHustleId, hustles, 
             <button
               type="submit"
               disabled={saving}
-              className="w-full py-4 rounded-full text-white font-label text-[10px] font-bold tracking-widest uppercase disabled:opacity-50 active:scale-95 transition-all mt-2"
+              className="w-full py-4 rounded-full text-white font-label text-[11px] font-bold tracking-wider uppercase disabled:opacity-50 active:scale-95 transition-all mt-2"
               style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
             >
               {saving ? 'Saving…' : isEdit ? 'Update Goal' : 'Create Goal'}

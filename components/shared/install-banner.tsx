@@ -91,7 +91,7 @@ export default function InstallBanner() {
         {/* Install button */}
         <button
           onClick={handleInstall}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-full text-white font-label text-[10px] uppercase tracking-widest font-bold flex-shrink-0 hover:opacity-90 transition-opacity"
+          className="flex items-center gap-1.5 px-4 py-2 rounded-full text-white font-label text-[11px] uppercase tracking-wider font-bold flex-shrink-0 hover:opacity-90 transition-opacity"
           style={{ background: 'linear-gradient(135deg, #022448 0%, #1e3a5f 100%)' }}
         >
           <Download className="w-3.5 h-3.5" strokeWidth={2} />

@@ -29,7 +29,6 @@ export default function DashboardPage() {
     netProfit,
     taxSetAside,
     taxableIncome,
-    totalMileage,
     totalDepreciation,
     weeklyBars,
     hustleStats,
@@ -70,10 +69,10 @@ export default function DashboardPage() {
               <button
                 key={p}
                 onClick={() => setPeriod(p)}
-                className={`flex-1 py-2 rounded-full font-label text-[10px] uppercase tracking-widest transition-colors ${
+                className={`flex-1 py-2 rounded-full font-label text-[11px] uppercase tracking-wider transition-colors ${
                   period === p
                     ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
-                    : 'text-[var(--on-surface-variant)] opacity-60'
+                    : 'text-[var(--on-surface-variant)] '
                 }`}
               >
                 {PERIOD_SHORT[p]}
@@ -88,10 +87,7 @@ export default function DashboardPage() {
             totalCogs={totalCogs}
             netProfit={netProfit}
             taxSetAside={taxSetAside}
-            totalMileage={totalMileage}
-            totalDepreciation={totalDepreciation}
             loading={loading}
-            periodLabel={periodLabel}
             onCardClick={statDrillEnabled ? (key) => setDrillKey(key as DrillKey) : undefined}
           />
 
@@ -118,7 +114,7 @@ export default function DashboardPage() {
               </h2>
               <Link
                 href="/history"
-                className="font-label text-[10px] uppercase tracking-widest text-[var(--secondary)] font-bold"
+                className="font-label text-[11px] uppercase tracking-wider text-[var(--secondary)] font-bold"
               >
                 View All
               </Link>
@@ -149,10 +145,10 @@ export default function DashboardPage() {
               <button
                 key={p}
                 onClick={() => setPeriod(p)}
-                className={`px-5 py-2 rounded-full font-label text-[10px] uppercase tracking-widest transition-colors ${
+                className={`px-5 py-2 rounded-full font-label text-[11px] uppercase tracking-wider transition-colors ${
                   period === p
                     ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
-                    : 'text-[var(--on-surface-variant)] opacity-60 hover:opacity-100'
+                    : 'text-[var(--on-surface-variant)]'
                 }`}
               >
                 {PERIOD_LABELS[p]}
@@ -169,10 +165,7 @@ export default function DashboardPage() {
             totalCogs={totalCogs}
             netProfit={netProfit}
             taxSetAside={taxSetAside}
-            totalMileage={totalMileage}
-            totalDepreciation={totalDepreciation}
             loading={loading}
-            periodLabel={periodLabel}
             onCardClick={statDrillEnabled ? (key) => setDrillKey(key as DrillKey) : undefined}
           />
           {taxReserveEnabled && (
@@ -204,7 +197,7 @@ export default function DashboardPage() {
               </h2>
               <Link
                 href="/history"
-                className="font-label text-[10px] uppercase tracking-widest font-bold text-[var(--secondary)] hover:opacity-70 transition-opacity"
+                className="font-label text-[11px] uppercase tracking-wider font-bold text-[var(--secondary)] hover:opacity-70 transition-opacity"
               >
                 View All
               </Link>
@@ -231,9 +224,6 @@ export default function DashboardPage() {
                     <h4 className="text-2xl font-black text-[var(--primary)] tracking-tight">
                       Top earner
                     </h4>
-                    <span className="font-label text-[10px] uppercase tracking-widest px-3 py-1 rounded-full bg-[var(--surface-container-high)] text-[var(--on-surface-variant)]">
-                      {periodLabel}
-                    </span>
                   </div>
                   <p className="text-[var(--on-surface-variant)] leading-relaxed">
                     <span className="text-[var(--secondary)] font-bold">{topHustle.hustle.name}</span>{' '}
@@ -277,7 +267,7 @@ export default function DashboardPage() {
                 </div>
                 <Link
                   href="/log"
-                  className="font-label text-[10px] uppercase tracking-widest font-bold text-[var(--secondary)] hover:opacity-70 transition-opacity"
+                  className="font-label text-[11px] uppercase tracking-wider font-bold text-[var(--secondary)] hover:opacity-70 transition-opacity"
                 >
                   Log an entry →
                 </Link>

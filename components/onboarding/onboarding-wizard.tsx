@@ -84,7 +84,7 @@ export default function OnboardingWizard({ onComplete }: OnboardingWizardProps) 
   }
 
   const inputCls = 'w-full bg-[var(--surface-container-low)] squircle px-4 py-3 font-headline text-[var(--on-surface)] border-none focus:ring-2 focus:ring-[var(--primary)]/20 focus:outline-none'
-  const labelCls = 'font-label text-[10px] uppercase tracking-widest block mb-2'
+  const labelCls = 'font-label text-[11px] uppercase tracking-wider block mb-2'
 
   return (
     <>
@@ -103,7 +103,7 @@ export default function OnboardingWizard({ onComplete }: OnboardingWizardProps) 
           {/* Skip button */}
           <button
             onClick={onComplete}
-            className="absolute top-5 right-5 w-8 h-8 rounded-full flex items-center justify-center transition-opacity hover:opacity-70"
+            className="absolute top-4 right-4 w-11 h-11 rounded-full flex items-center justify-center transition-opacity hover:opacity-70"
             style={{ background: 'var(--surface-container-high)', color: 'var(--on-surface-variant)' }}
             aria-label="Skip setup"
           >
@@ -113,7 +113,7 @@ export default function OnboardingWizard({ onComplete }: OnboardingWizardProps) 
           {/* ── Step 1: Create Hustle ──────────────────────────────────────── */}
           {step === 1 && (
             <>
-              <p className="font-label text-[10px] uppercase tracking-widest mb-1.5" style={{ color: 'var(--secondary)' }}>
+              <p className="font-label text-[11px] uppercase tracking-wider mb-1.5" style={{ color: 'var(--secondary)' }}>
                 Step 1 of 3
               </p>
               <h2 className="font-headline font-black text-2xl mb-1.5" style={{ color: 'var(--primary)' }}>
@@ -205,7 +205,7 @@ export default function OnboardingWizard({ onComplete }: OnboardingWizardProps) 
           {/* ── Step 2: Set Rates ─────────────────────────────────────────── */}
           {step === 2 && (
             <>
-              <p className="font-label text-[10px] uppercase tracking-widest mb-1.5" style={{ color: 'var(--secondary)' }}>
+              <p className="font-label text-[11px] uppercase tracking-wider mb-1.5" style={{ color: 'var(--secondary)' }}>
                 Step 2 of 3
               </p>
               <h2 className="font-headline font-black text-2xl mb-1.5" style={{ color: 'var(--primary)' }}>
@@ -256,7 +256,7 @@ export default function OnboardingWizard({ onComplete }: OnboardingWizardProps) 
                     onChange={e => setTaxRate(e.target.value)}
                     className={inputCls}
                   />
-                  <p className="font-label text-[9px] mt-2 uppercase tracking-widest" style={{ color: 'var(--on-surface-variant)', opacity: 0.55 }}>
+                  <p className="font-label text-[11px] mt-2 uppercase tracking-wider" style={{ color: 'var(--on-surface-variant)' }}>
                     Many people set aside 25–30% of income. This is an estimate only.
                   </p>
                 </div>
@@ -288,7 +288,7 @@ export default function OnboardingWizard({ onComplete }: OnboardingWizardProps) 
               <button
                 type="button"
                 onClick={() => setStep(3)}
-                className="w-full mt-3 py-2 font-label text-[10px] uppercase tracking-widest text-center transition-opacity hover:opacity-70"
+                className="w-full mt-3 py-2 font-label text-[11px] uppercase tracking-wider text-center transition-opacity hover:opacity-70"
                 style={{ color: 'var(--on-surface-variant)' }}
               >
                 Skip for now

@@ -7,14 +7,14 @@ import { Lock, Unlock, ChevronDown, ChevronUp, AlertTriangle, RefreshCw, Sigma }
 import { toast } from 'sonner'
 import { useRates } from '@/lib/hooks/use-rates'
 import type { RateSnapshotWithCount } from '@/lib/hooks/use-rates'
+import FieldError from '@/components/shared/field-error'
+import { focusFirstInvalid } from '@/lib/utils/focus-invalid'
+import { getIrsRateForDate } from '@/lib/utils/calculations'
 import { createClient } from '@/lib/supabase/client'
 import {
   formatDate,
-  formatGasPrice,
-  formatMpg,
-  formatIrsRate,
+  formatDollarRate,
   formatTaxRate,
-  formatDepreciationRate,
 } from '@/lib/utils/formatters'
 
 // ── helpers ────────────────────────────────────────────────────────────────
@@ -75,12 +75,12 @@ function RateValue({ label, value, amber }: RateValueProps) {
   return (
     <div className="flex flex-col gap-0.5">
       <span
-        className="text-xs text-[var(--on-surface-variant)]"
+        className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]"
       >
         {label}
       </span>
       <span
-        className="text-xl font-semibold tabular-nums leading-tight"
+        className="font-label text-xl font-bold tabular-nums leading-tight"
         style={{ color: amber ? 'var(--warning)' : 'var(--on-surface)' }}
       >
         {value}
@@ -111,11 +111,11 @@ function ActiveCard({
   const isDeprecationUnset = snap.depreciation_per_mile === 0
 
   return (
-    <div className="mx-4 lg:mx-6 rounded-xl p-5 border border-[var(--border)] bg-[var(--surface-container-lowest)] shadow-sm">
+    <div className="mx-4 lg:mx-6 squircle p-6 bg-[var(--surface-container-low)]">
       {/* header row */}
       <div className="flex items-center justify-between mb-4">
         <div>
-          <p className="text-xs font-medium text-[var(--on-surface-variant)]">Active Rates</p>
+          <p className="text-xs font-medium text-[var(--on-surface-variant)]">Current rates</p>
           {snap.label && (
             <p className="text-sm font-semibold text-[var(--on-surface)] mt-0.5">{snap.label}</p>
           )}
@@ -130,42 +130,37 @@ function ActiveCard({
               Locked
             </span>
           )}
-          <p className="text-xs text-[var(--on-surface-variant)] opacity-60">
-            Eff. {formatDate(snap.effective_date, 'short')}
+          <p className="text-xs text-[var(--on-surface-variant)] ">
+            Since {formatDate(snap.effective_date, 'short')}
           </p>
         </div>
       </div>
 
       {/* rate values grid */}
-      <div className="grid grid-cols-3 gap-x-4 gap-y-4 mb-5">
-        <RateValue label="Gas/gal" value={formatGasPrice(snap.gas_price)} />
-        <RateValue label="MPG" value={formatMpg(snap.mpg)} />
-        <RateValue label="IRS Rate" value={formatIrsRate(snap.irs_rate)} />
-        <RateValue label="Tax %" value={formatTaxRate(snap.tax_rate)} />
-        <div className="flex flex-col gap-0.5 col-span-2">
-          <span className="text-xs text-[var(--on-surface-variant)]">
-            Depreciation/mi
-          </span>
-          {isDeprecationUnset ? (
-            <div className="flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--warning)' }} strokeWidth={2} />
-              <span className="text-lg font-semibold" style={{ color: 'var(--warning)' }}>Not set</span>
-              <span className="text-xs opacity-80" style={{ color: 'var(--warning)' }}>· Use the Depreciation Calculator in Settings</span>
-            </div>
-          ) : (
-            <span className="text-xl font-semibold tabular-nums text-[var(--on-surface)]">
-              {formatDepreciationRate(snap.depreciation_per_mile)}
-            </span>
-          )}
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-4 mb-5">
+        <RateValue label="Gas per gallon" value={formatDollarRate(snap.gas_price)} />
+        <RateValue label="Miles per gallon" value={snap.mpg.toFixed(1)} />
+        <RateValue label="IRS rate per mile" value={formatDollarRate(snap.irs_rate)} />
+        <RateValue label="Tax set-aside" value={formatTaxRate(snap.tax_rate)} />
+        <RateValue
+          label="Depreciation per mile"
+          value={isDeprecationUnset ? 'Not set' : formatDollarRate(snap.depreciation_per_mile)}
+          amber={isDeprecationUnset}
+        />
       </div>
+      {isDeprecationUnset && (
+        <p className="flex items-start gap-2 text-sm mb-5" style={{ color: 'var(--warning)' }}>
+          <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" strokeWidth={2} />
+          <span>Your profit leaves out wear on your vehicle. <Link href="/settings#depreciation" className="font-semibold underline">Work out your rate</Link></span>
+        </p>
+      )}
 
       {/* action buttons */}
       <div className="flex gap-2">
         <button
           onClick={onUpdateRates}
           disabled={snap.is_locked}
-          className="flex-1 py-2.5 rounded-lg text-sm font-medium transition-opacity active:scale-[0.98]"
+          className="flex-1 py-3 rounded-full text-sm font-medium transition-opacity active:scale-[0.98]"
           style={{
             backgroundColor: snap.is_locked ? 'var(--surface-container-high)' : 'var(--primary)',
             color: snap.is_locked ? 'var(--on-surface-variant)' : 'var(--on-primary)',
@@ -176,7 +171,7 @@ function ActiveCard({
 
         <button
           onClick={onToggleLock}
-          className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium border border-[var(--border)] bg-[var(--surface-container-low)] text-[var(--on-surface-variant)] hover:bg-[var(--surface-container)] transition-all active:scale-[0.98]"
+          className="flex items-center gap-1.5 px-4 py-3 rounded-full text-sm font-medium bg-[var(--surface-container-highest)] text-[var(--on-surface-variant)] hover:opacity-80 transition-all active:scale-[0.98]"
         >
           {snap.is_locked ? (
             <><Unlock className="w-3 h-3" strokeWidth={2} /> Unlock</>
@@ -188,21 +183,21 @@ function ActiveCard({
 
       {/* inline unlock confirmation */}
       {pendingUnlock && (
-        <div className="mt-3 p-3 rounded-lg border border-amber-200 dark:border-amber-800/30 bg-amber-50 dark:bg-amber-900/10">
+        <div className="mt-3 p-4 rounded-3xl bg-amber-50 dark:bg-amber-900/10">
           <p className="text-xs text-[var(--on-surface)] mb-2">
             Unlocking allows editing. Existing entries won&apos;t be affected.
           </p>
           <div className="flex gap-2">
             <button
               onClick={onConfirmUnlock}
-              className="flex-1 py-1.5 rounded-lg text-xs font-medium text-white"
+              className="flex-1 min-h-11 rounded-full text-xs font-medium text-white"
               style={{ backgroundColor: 'var(--warning)' }}
             >
               Confirm
             </button>
             <button
               onClick={onCancelUnlock}
-              className="flex-1 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--surface-container-low)] text-[var(--on-surface-variant)]"
+              className="flex-1 min-h-11 rounded-full text-xs font-medium bg-[var(--surface-container-highest)] text-[var(--on-surface-variant)]"
             >
               Cancel
             </button>
@@ -213,141 +208,60 @@ function ActiveCard({
   )
 }
 
+type RateErrors = Partial<Record<keyof RateFormState, string>>
+
+const RATE_FIELDS: { key: Exclude<keyof RateFormState, 'is_locked'>; label: string; type: 'number' | 'date' | 'text'; step?: string; placeholder?: string }[] = [
+  { key: 'gas_price', label: 'Gas price per gallon ($)', type: 'number', step: '0.001', placeholder: '3.500' },
+  { key: 'mpg', label: 'Miles per gallon', type: 'number', step: '0.1', placeholder: '25.0' },
+  { key: 'irs_rate', label: 'IRS rate per mile ($)', type: 'number', step: '0.001', placeholder: getIrsRateForDate(today()).toFixed(3) },
+  { key: 'tax_rate', label: 'Tax set-aside (%)', type: 'number', step: '1', placeholder: '25' },
+  { key: 'depreciation_per_mile', label: 'Depreciation per mile ($)', type: 'number', step: '0.001', placeholder: '0.000' },
+  { key: 'effective_date', label: 'Starts on', type: 'date' },
+  { key: 'label', label: 'Name (optional)', type: 'text', placeholder: 'e.g. Spring rates' },
+  { key: 'notes', label: 'Notes (optional)', type: 'text', placeholder: 'Anything to remember' },
+]
+
 interface RateFormProps {
   form: RateFormState
+  errors: RateErrors
   editingId: string | null
   saving: boolean
   onFieldChange: (field: keyof RateFormState, value: string | boolean) => void
   onSubmit: () => void
 }
 
-function RateForm({ form, editingId, saving, onFieldChange, onSubmit }: RateFormProps) {
-  const inputClass =
-    'w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg px-3 py-2.5 text-sm text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)] placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[var(--secondary)] transition-shadow'
-
+function RateForm({ form, errors, editingId, saving, onFieldChange, onSubmit }: RateFormProps) {
   return (
-    <div className="mx-4 lg:mx-6 rounded-xl p-5 border border-[var(--border)] bg-[var(--surface-container-lowest)] shadow-sm">
-      <p className="text-sm font-semibold text-[var(--on-surface)] mb-4">
+    <div className="mx-4 lg:mx-6 squircle p-6 bg-[var(--surface-container-low)] animate-in fade-in slide-in-from-top-1 duration-200">
+      <p className="font-headline text-lg font-bold text-[var(--primary)] mb-4">
         {editingId ? 'Edit rates' : 'New rates'}
       </p>
 
-      <div className="flex flex-col gap-4">
-        {/* gas price */}
-        <div>
-          <p className="text-sm font-medium text-[var(--on-surface-variant)] mb-1.5">
-            Gas Price / gal
-          </p>
-          <input
-            type="number"
-            step="0.001"
-            placeholder="3.500"
-            value={form.gas_price}
-            onChange={e => onFieldChange('gas_price', e.target.value)}
-            className={inputClass}
-          />
-        </div>
-
-        {/* mpg */}
-        <div>
-          <p className="text-sm font-medium text-[var(--on-surface-variant)] mb-1.5">
-            Vehicle MPG
-          </p>
-          <input
-            type="number"
-            step="0.1"
-            placeholder="25.0"
-            value={form.mpg}
-            onChange={e => onFieldChange('mpg', e.target.value)}
-            className={inputClass}
-          />
-        </div>
-
-        {/* irs rate */}
-        <div>
-          <p className="text-sm font-medium text-[var(--on-surface-variant)] mb-1.5">
-            IRS Mileage Rate $/mi
-          </p>
-          <input
-            type="number"
-            step="0.001"
-            placeholder="0.670"
-            value={form.irs_rate}
-            onChange={e => onFieldChange('irs_rate', e.target.value)}
-            className={inputClass}
-          />
-        </div>
-
-        {/* tax rate */}
-        <div>
-          <p className="text-sm font-medium text-[var(--on-surface-variant)] mb-1.5">
-            Tax Set-Aside %
-          </p>
-          <input
-            type="number"
-            step="1"
-            placeholder="25"
-            value={form.tax_rate}
-            onChange={e => onFieldChange('tax_rate', e.target.value)}
-            className={inputClass}
-          />
-        </div>
-
-        {/* depreciation */}
-        <div>
-          <p className="text-sm font-medium text-[var(--on-surface-variant)] mb-1.5">
-            Depreciation $/mi
-          </p>
-          <input
-            type="number"
-            step="0.001"
-            placeholder="0.000"
-            value={form.depreciation_per_mile}
-            onChange={e => onFieldChange('depreciation_per_mile', e.target.value)}
-            className={inputClass}
-          />
-          <p className="text-xs text-[var(--on-surface-variant)] opacity-60 mt-1">Not sure? Use the Depreciation Calculator in Settings.</p>
-        </div>
-
-        {/* effective date */}
-        <div>
-          <p className="text-sm font-medium text-[var(--on-surface-variant)] mb-1.5">
-            Effective Date
-          </p>
-          <input
-            type="date"
-            value={form.effective_date}
-            onChange={e => onFieldChange('effective_date', e.target.value)}
-            className={inputClass}
-          />
-        </div>
-
-        {/* label */}
-        <div>
-          <p className="text-sm font-medium text-[var(--on-surface-variant)] mb-1.5">
-            Label (optional)
-          </p>
-          <input
-            type="text"
-            placeholder="e.g. Q1 2026 rates"
-            value={form.label}
-            onChange={e => onFieldChange('label', e.target.value)}
-            className={inputClass}
-          />
-        </div>
-
-        {/* notes */}
-        <div>
-          <p className="text-sm font-medium text-[var(--on-surface-variant)] mb-1.5">
-            Notes (optional)
-          </p>
-          <input
-            type="text"
-            placeholder="Any additional notes"
-            value={form.notes}
-            onChange={e => onFieldChange('notes', e.target.value)}
-            className={inputClass}
-          />
-        </div>
+      <div className="flex flex-col gap-5">
+        {RATE_FIELDS.map(({ key, label, type, step, placeholder }) => (
+          <div key={key}>
+            <label htmlFor={`rate-${key}`} className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] block mb-2">
+              {label}
+            </label>
+            <input
+              id={`rate-${key}`}
+              type={type}
+              inputMode={type === 'number' ? 'decimal' : undefined}
+              step={step}
+              placeholder={placeholder}
+              value={form[key]}
+              aria-invalid={!!errors[key]}
+              onChange={e => onFieldChange(key, e.target.value)}
+              className="w-full bg-[var(--surface-container-highest)] border-none rounded-full px-5 py-3.5 text-base text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
+            />
+            <FieldError message={errors[key]} />
+            {key === 'depreciation_per_mile' && (
+              <p className="text-sm text-[var(--on-surface-variant)] mt-2">
+                Not sure? Use the <Link href="/settings#depreciation" className="text-[var(--secondary)] font-semibold underline">Depreciation Calculator</Link>.
+              </p>
+            )}
+          </div>
+        ))}
 
         {/* lock toggle */}
         <div className="flex items-center justify-between px-1">
@@ -358,7 +272,7 @@ function RateForm({ form, editingId, saving, onFieldChange, onSubmit }: RateForm
           <button
             type="button"
             onClick={() => onFieldChange('is_locked', !form.is_locked)}
-            className="relative w-11 h-6 rounded-full transition-colors"
+            className="relative w-11 h-6 rounded-full before:absolute before:-inset-2.5 transition-colors"
             style={{ backgroundColor: form.is_locked ? 'var(--primary)' : 'var(--surface-container-highest)' }}
           >
             <span
@@ -372,12 +286,12 @@ function RateForm({ form, editingId, saving, onFieldChange, onSubmit }: RateForm
         <button
           onClick={onSubmit}
           disabled={saving}
-          className="w-full py-2.5 rounded-lg text-sm font-medium text-[var(--on-primary)] bg-[var(--primary)] hover:opacity-90 transition-opacity active:scale-[0.98] disabled:opacity-60 mt-1"
+          className="w-full py-3 rounded-full text-sm font-headline font-bold text-[var(--on-primary)] bg-[var(--primary)] hover:opacity-90 transition-opacity active:scale-[0.98] disabled:opacity-60 mt-1"
         >
-          {saving ? 'Saving…' : 'Save Rates'}
+          {saving ? 'Saving…' : 'Save rates'}
         </button>
 
-        <p className="text-xs text-center text-[var(--on-surface-variant)] opacity-60 px-2">
+        <p className="text-xs text-center text-[var(--on-surface-variant)] px-2">
           If you already have rates for this date, they will be updated unless they&apos;re locked.
         </p>
       </div>
@@ -399,11 +313,11 @@ function SnapshotRow({ snap, expanded, onToggle, onEdit, onDelete, deleting }: S
   const canDelete = snap.linked_entry_count === 0
 
   return (
-    <div className="rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--surface-container-lowest)]">
+    <div className="squircle overflow-hidden bg-[var(--surface-container-low)]">
       {/* collapsed header — always visible */}
       <button
         onClick={onToggle}
-        className="w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors active:bg-[var(--surface-container-low)]"
+        className="w-full flex items-center gap-3 px-5 py-4 text-left transition-colors active:bg-[var(--surface-container-low)]"
       >
         <div className="flex-1 min-w-0">
           <p className="text-xs text-[var(--on-surface-variant)]">
@@ -418,7 +332,7 @@ function SnapshotRow({ snap, expanded, onToggle, onEdit, onDelete, deleting }: S
         <div className="flex items-center gap-2 flex-shrink-0">
           {snap.linked_entry_count > 0 && (
             <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--surface-container-high)] text-[var(--on-surface-variant)]">
-              {snap.linked_entry_count} entries
+              {snap.linked_entry_count} {snap.linked_entry_count === 1 ? 'entry' : 'entries'}
             </span>
           )}
           {snap.is_locked && (
@@ -434,15 +348,15 @@ function SnapshotRow({ snap, expanded, onToggle, onEdit, onDelete, deleting }: S
 
       {/* expanded content */}
       {expanded && (
-        <div className="px-4 pb-4 border-t border-[var(--border)]">
-          <div className="grid grid-cols-3 gap-x-4 gap-y-3 pt-4 mb-4">
-            <RateValue label="Gas/gal" value={formatGasPrice(snap.gas_price)} />
-            <RateValue label="MPG" value={formatMpg(snap.mpg)} />
-            <RateValue label="IRS Rate" value={formatIrsRate(snap.irs_rate)} />
-            <RateValue label="Tax %" value={formatTaxRate(snap.tax_rate)} />
+        <div className="px-5 pb-5 animate-in fade-in slide-in-from-top-1 duration-200">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-4 pt-1 mb-4">
+            <RateValue label="Gas per gallon" value={formatDollarRate(snap.gas_price)} />
+            <RateValue label="Miles per gallon" value={snap.mpg.toFixed(1)} />
+            <RateValue label="IRS rate per mile" value={formatDollarRate(snap.irs_rate)} />
+            <RateValue label="Tax set-aside" value={formatTaxRate(snap.tax_rate)} />
             <RateValue
-              label="Depr/mi"
-              value={formatDepreciationRate(snap.depreciation_per_mile)}
+              label="Depreciation per mile"
+              value={snap.depreciation_per_mile === 0 ? 'Not set' : formatDollarRate(snap.depreciation_per_mile)}
               amber={snap.depreciation_per_mile === 0}
             />
           </div>
@@ -457,7 +371,7 @@ function SnapshotRow({ snap, expanded, onToggle, onEdit, onDelete, deleting }: S
             {canEdit && (
               <button
                 onClick={onEdit}
-                className="flex-1 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--surface-container-low)] text-[var(--on-surface-variant)] transition-all active:scale-[0.98]"
+                className="flex-1 min-h-11 rounded-full text-xs font-medium bg-[var(--surface-container-highest)] text-[var(--on-surface-variant)] transition-all active:scale-[0.98]"
               >
                 Edit
               </button>
@@ -465,15 +379,15 @@ function SnapshotRow({ snap, expanded, onToggle, onEdit, onDelete, deleting }: S
             <button
               onClick={canDelete ? onDelete : undefined}
               disabled={!canDelete || deleting}
-              className="flex-1 py-2 rounded-lg text-xs font-medium transition-all active:scale-[0.98] disabled:opacity-40"
+              className="flex-1 min-h-11 rounded-full text-xs font-medium transition-all active:scale-[0.98] disabled:opacity-40"
               style={
                 canDelete
                   ? { backgroundColor: 'rgba(239,68,68,0.08)', color: 'var(--expense)' }
-                  : { backgroundColor: 'var(--surface-container-low)', color: 'var(--on-surface-variant)' }
+                  : { backgroundColor: 'var(--surface-container-highest)', color: 'var(--on-surface-variant)' }
               }
               title={!canDelete ? `${snap.linked_entry_count} entries use these rates` : undefined}
             >
-              {deleting ? 'Deleting…' : canDelete ? 'Delete' : `${snap.linked_entry_count} entries`}
+              {deleting ? 'Deleting…' : canDelete ? 'Delete rates' : 'In use'}
             </button>
           </div>
         </div>
@@ -487,9 +401,9 @@ function SnapshotRow({ snap, expanded, onToggle, onEdit, onDelete, deleting }: S
 function RatesSkeleton() {
   return (
     <div className="px-4 lg:px-6 animate-pulse">
-      <div className="rounded-xl p-5 mb-4 border border-[var(--border)] bg-[var(--surface-container-lowest)]">
+      <div className="squircle p-6 mb-4 bg-[var(--surface-container-low)]">
         <div className="h-3.5 w-28 rounded bg-[var(--surface-container-high)] mb-4" />
-        <div className="grid grid-cols-3 gap-4 mb-5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-5">
           {[...Array(5)].map((_, i) => (
             <div key={i} className="space-y-1.5">
               <div className="h-2.5 w-12 rounded bg-[var(--surface-container-high)]" />
@@ -497,7 +411,7 @@ function RatesSkeleton() {
             </div>
           ))}
         </div>
-        <div className="h-10 rounded-lg bg-[var(--surface-container-high)]" />
+        <div className="h-10 rounded-full bg-[var(--surface-container-high)]" />
       </div>
     </div>
   )
@@ -512,6 +426,7 @@ function RatesPageInner() {
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<RateFormState>(emptyForm())
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [errors, setErrors] = useState<RateErrors>({})
   const [saving, setSaving] = useState(false)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [pendingUnlock, setPendingUnlock] = useState(false)
@@ -587,6 +502,7 @@ function RatesPageInner() {
 
   function handleFieldChange(field: keyof RateFormState, value: string | boolean) {
     setForm(prev => ({ ...prev, [field]: value }))
+    setErrors(prev => ({ ...prev, [field]: undefined }))
   }
 
   function handleUpdateRatesClick() {
@@ -617,10 +533,16 @@ function RatesPageInner() {
     const taxRate = parseFloat(form.tax_rate)
     const deprPerMile = parseFloat(form.depreciation_per_mile || '0')
 
-    if (isNaN(gasPrice) || gasPrice <= 0) { toast.error('Enter a valid gas price'); return }
-    if (isNaN(mpg) || mpg <= 0) { toast.error('Enter a valid MPG'); return }
-    if (isNaN(irsRate) || irsRate <= 0) { toast.error('Enter a valid IRS rate'); return }
-    if (isNaN(taxRate) || taxRate < 0 || taxRate > 100) { toast.error('Tax rate must be 0–100'); return }
+    const found: RateErrors = {
+      gas_price: gasPrice > 0 ? undefined : 'Enter a gas price above $0',
+      mpg: mpg > 0 ? undefined : 'Enter your miles per gallon',
+      irs_rate: irsRate > 0 ? undefined : 'Enter the IRS rate, such as 0.725',
+      tax_rate: taxRate >= 0 && taxRate <= 100 ? undefined : 'Enter a number from 0 to 100',
+      depreciation_per_mile: deprPerMile < 0 ? 'Enter 0 or more' : undefined,
+      effective_date: form.effective_date ? undefined : 'Choose a date',
+    }
+    setErrors(found)
+    if (Object.values(found).some(Boolean)) { focusFirstInvalid(); return }
 
     setSaving(true)
 
@@ -681,7 +603,7 @@ function RatesPageInner() {
 
       {/* ── header ── */}
       <div className="px-4 lg:px-6 pt-6 pb-4">
-        <h1 className="text-xl font-semibold text-[var(--on-surface)]">Rates</h1>
+        <h1 className="font-headline font-black text-3xl lg:text-5xl tracking-tight text-[var(--primary)]">Rates</h1>
         <p className="text-sm text-[var(--on-surface-variant)] mt-1">
           What you use for trip costs and tax estimates
         </p>
@@ -692,16 +614,16 @@ function RatesPageInner() {
 
       {/* ── no snapshots empty state ── */}
       {!loading && snapshots.length === 0 && (
-        <div className="mx-4 lg:mx-6 rounded-xl p-8 text-center border border-[var(--border)] bg-[var(--surface-container-lowest)]">
+        <div className="mx-4 lg:mx-6 squircle p-8 text-center bg-[var(--surface-container-low)]">
           <p className="text-sm font-semibold text-[var(--on-surface)] mb-1">No rates yet</p>
           <p className="text-xs text-[var(--on-surface-variant)] mb-5">
             Add your gas price, MPG and tax rate to see real costs
           </p>
           <button
             onClick={() => setShowForm(true)}
-            className="px-5 py-2.5 rounded-lg text-sm font-medium text-[var(--on-primary)] bg-[var(--primary)] hover:opacity-90 transition-opacity"
+            className="px-5 py-3 rounded-full text-sm font-headline font-bold text-[var(--on-primary)] bg-[var(--primary)] hover:opacity-90 transition-opacity"
           >
-            Add Rates
+            Add rates
           </button>
         </div>
       )}
@@ -724,6 +646,7 @@ function RatesPageInner() {
         <div ref={formRef} className="mt-4">
           <RateForm
             form={form}
+            errors={errors}
             editingId={editingId}
             saving={saving}
             onFieldChange={handleFieldChange}
@@ -735,7 +658,7 @@ function RatesPageInner() {
       {/* ── rate history ── */}
       {!loading && snapshots.length > 0 && (
         <div className="mt-8 px-4 lg:px-6">
-          <p className="text-xs font-medium text-[var(--on-surface-variant)] mb-3">Rate History</p>
+          <h2 className="font-headline text-xl font-bold text-[var(--primary)] mb-4">Rate history</h2>
           <div className="flex flex-col gap-2">
             {snapshots.map(snap => (
               <SnapshotRow
@@ -765,7 +688,7 @@ function RatesPageInner() {
             </div>
             <div>
               <p className="font-headline font-semibold text-sm text-[var(--primary)]">Profit Formulas</p>
-              <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">How your numbers are calculated</p>
+              <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">How your numbers are calculated</p>
             </div>
           </div>
           <ChevronDown className="w-4 h-4 text-[var(--on-surface-variant)] opacity-40 -rotate-90" strokeWidth={1.5} />

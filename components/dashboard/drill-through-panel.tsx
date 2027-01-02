@@ -139,7 +139,7 @@ function NetProfitContent({
         {rows.map(({ label, value, sign }) => (
           <li key={label} className="flex items-center justify-between">
             <span
-              className="font-label text-[10px] uppercase tracking-widest"
+              className="font-label text-[11px] uppercase tracking-wider"
               style={{ color: 'var(--on-surface-variant)' }}
             >
               {sign} {label}
@@ -193,7 +193,7 @@ function TaxContent({
     <ul className="space-y-3">
       <li className="flex items-center justify-between">
         <span
-          className="font-label text-[10px] uppercase tracking-widest"
+          className="font-label text-[11px] uppercase tracking-wider"
           style={{ color: 'var(--on-surface-variant)' }}
         >
           Taxable Income
@@ -204,7 +204,7 @@ function TaxContent({
       </li>
       <li className="flex items-center justify-between">
         <span
-          className="font-label text-[10px] uppercase tracking-widest"
+          className="font-label text-[11px] uppercase tracking-wider"
           style={{ color: 'var(--on-surface-variant)' }}
         >
           Non-Taxable
@@ -215,7 +215,7 @@ function TaxContent({
       </li>
       <li className="flex items-center justify-between">
         <span
-          className="font-label text-[10px] uppercase tracking-widest"
+          className="font-label text-[11px] uppercase tracking-wider"
           style={{ color: 'var(--on-surface-variant)' }}
         >
           Tax set-aside rate
@@ -233,7 +233,7 @@ function TaxContent({
         }}
       >
         <span
-          className="font-label text-[10px] uppercase tracking-widest"
+          className="font-label text-[11px] uppercase tracking-wider"
           style={{ color: 'var(--tertiary-container)' }}
         >
           → Set Aside
@@ -254,7 +254,7 @@ function CogsContent({ totalCogs }: { totalCogs: number }) {
     <div>
       <div className="flex items-center justify-between mb-4">
         <span
-          className="font-label text-[10px] uppercase tracking-widest"
+          className="font-label text-[11px] uppercase tracking-wider"
           style={{ color: 'var(--on-surface-variant)' }}
         >
           Total cost of goods
@@ -306,7 +306,7 @@ function PanelHeader({
             {DRILL_TITLES[drillKey]}
           </h2>
           <span
-            className="font-label text-[10px] uppercase tracking-widest mt-0.5 inline-block"
+            className="font-label text-[11px] uppercase tracking-wider mt-0.5 inline-block"
             style={{ color: 'var(--on-surface-variant)' }}
           >
             {periodLabel}

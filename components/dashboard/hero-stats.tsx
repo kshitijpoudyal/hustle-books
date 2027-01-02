@@ -34,7 +34,7 @@ export default function HeroStats({
   return (
     <div className="px-5 pt-4 pb-6">
       {/* Label */}
-      <p className="font-technical text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] mb-2">
+      <p className="font-technical text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mb-2">
         Net Profit
       </p>
 
@@ -47,7 +47,7 @@ export default function HeroStats({
       </p>
 
       {/* Sub-label */}
-      <p className="font-technical text-[10px] uppercase tracking-wider text-[var(--on-surface-variant)]/50 mt-2">
+      <p className="font-technical text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-2">
         {taxSetAside > 0
           ? `After ${formatCurrency(taxSetAside, 'USD', true)} tax set-aside`
           : 'This month, after expenses'}
@@ -59,20 +59,20 @@ export default function HeroStats({
           className="flex items-center gap-2 px-4 py-2 rounded-full"
           style={{ backgroundColor: 'rgba(44, 166, 164, 0.1)' }}
         >
-          <span className="font-technical text-[9px] font-semibold uppercase tracking-wider" style={{ color: 'var(--income)' }}>
+          <span className="font-technical text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--income)' }}>
             ↑ {formatCurrency(totalIncome, 'USD', true)}
           </span>
-          <span className="font-technical text-[9px] uppercase tracking-wider text-[var(--on-surface-variant)]/40">in</span>
+          <span className="font-technical text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">in</span>
         </div>
 
         <div
           className="flex items-center gap-2 px-4 py-2 rounded-full"
           style={{ backgroundColor: 'rgba(184, 92, 58, 0.1)' }}
         >
-          <span className="font-technical text-[9px] font-semibold uppercase tracking-wider" style={{ color: 'var(--expense)' }}>
+          <span className="font-technical text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--expense)' }}>
             ↓ {formatCurrency(totalExpenses, 'USD', true)}
           </span>
-          <span className="font-technical text-[9px] uppercase tracking-wider text-[var(--on-surface-variant)]/40">out</span>
+          <span className="font-technical text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">out</span>
         </div>
       </div>
     </div>

@@ -56,17 +56,17 @@ export default function RevenueTrendCard({
         <div className="flex justify-between items-center mb-8">
           <div>
             <h2 className="font-headline text-xl font-bold text-[var(--primary)]">Revenue Trend</h2>
-            <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)]">
+            <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
               {CHART_SUBTITLES[period]}
             </p>
           </div>
           <div className="flex items-center gap-x-3">
             <span className="w-2 h-2 rounded-full bg-[var(--income)]" />
-            <span className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)]">
+            <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
               Income
             </span>
             <span className="w-2 h-2 rounded-full bg-[var(--expense)] ml-3" />
-            <span className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)]">
+            <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
               Expenses
             </span>
           </div>
@@ -88,13 +88,13 @@ export default function RevenueTrendCard({
       <div className="flex justify-between items-end mb-6">
         <div>
           <h2 className="font-headline font-bold text-lg text-white">Revenue Trend</h2>
-          <p className="font-label text-[10px] uppercase tracking-wider text-white/70">
+          <p className="font-label text-[11px] uppercase tracking-wider text-white/70">
             {CHART_SUBTITLES[period]}
           </p>
         </div>
         <div className="text-right">
           <div className="text-xl font-black text-white">{formatCurrency(totalVolume)}</div>
-          <div className="font-label text-[10px] uppercase tracking-wider text-white/60">Total Volume</div>
+          <div className="font-label text-[11px] uppercase tracking-wider text-white/60">Total Volume</div>
         </div>
       </div>
 
@@ -102,9 +102,9 @@ export default function RevenueTrendCard({
 
       <div className="flex items-center gap-x-3 mt-4">
         <span className="w-2 h-2 rounded-full bg-white/80" />
-        <span className="font-label text-[9px] uppercase tracking-widest text-white/60">Income</span>
+        <span className="font-label text-[11px] uppercase tracking-wider text-white/60">Income</span>
         <span className="w-2 h-2 rounded-full ml-3" style={{ backgroundColor: 'rgba(134,244,241,0.7)' }} />
-        <span className="font-label text-[9px] uppercase tracking-widest text-white/60">Expenses</span>
+        <span className="font-label text-[11px] uppercase tracking-wider text-white/60">Expenses</span>
       </div>
     </section>
   )

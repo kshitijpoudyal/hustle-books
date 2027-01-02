@@ -26,7 +26,7 @@ export default function RecentActivity({ entries, loading, desktop }: RecentActi
         <p className="font-label text-xs uppercase tracking-[0.06rem] text-[var(--on-surface-variant)]">
           Nothing logged yet
         </p>
-        <p className="text-xs text-[var(--on-surface-variant)] mt-1 opacity-50">
+        <p className="text-xs text-[var(--on-surface-variant)] mt-1 ">
           Tap Log to record your first entry
         </p>
       </div>
