@@ -54,7 +54,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${publicSans.variable} ${workSans.variable} h-full antialiased`}
+      className={`${publicSans.variable} ${workSans.variable} h-full antialiased lg:subpixel-antialiased`}
     >
       <body className="min-h-full bg-background text-foreground">
         <AppShell>{children}</AppShell>
