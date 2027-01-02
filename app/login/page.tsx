@@ -215,7 +215,7 @@ function LoginForm() {
                 className="w-full py-2 rounded-lg text-sm font-medium transition-opacity hover:opacity-80"
                 style={{ backgroundColor: 'rgba(44,166,164,0.15)', color: 'var(--secondary)' }}
               >
-                Fill demo credentials →
+                Use demo login
               </button>
             </div>
           )}

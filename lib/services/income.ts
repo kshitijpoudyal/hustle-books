@@ -50,7 +50,7 @@ export async function createIncome(
   data: CreateIncomeInput
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const userId = await getAuthUserId()
-  if (!userId) return { ok: false, error: 'Not authenticated' }
+  if (!userId) return { ok: false, error: "You've been signed out. Sign in again." }
 
   const { rate_snapshot_id, fuel_cost_at_log, depreciation_cost_at_log } =
     await resolveCosts(data.mileage, data.date, data.mileage_method)

@@ -125,7 +125,7 @@ export default function EditEntryPage() {
         return
       }
 
-      toast.error('Entry not found')
+      toast.error("We couldn't find that entry. It may have been deleted.")
       router.push('/history')
     }
     load()
@@ -346,7 +346,7 @@ export default function EditEntryPage() {
                 >
                   <div className="flex justify-between items-center mb-3">
                     <span className="font-label text-[9px] uppercase tracking-wider text-[var(--on-surface-variant)]">
-                      Archival Specimen Rate
+                      Estimated trip cost
                     </span>
                     <span
                       className="px-2 py-0.5 rounded-full font-label text-[9px] font-bold"
@@ -361,7 +361,7 @@ export default function EditEntryPage() {
                       <p className="text-xs font-bold text-[var(--primary)]">{formatCurrency(ratePreview.fuelCost)}</p>
                     </div>
                     <div>
-                      <p className="font-label text-[10px] text-[var(--on-surface-variant)] opacity-60">DEPR.</p>
+                      <p className="font-label text-[10px] text-[var(--on-surface-variant)] opacity-60">DEPRECIATION</p>
                       <p className="text-xs font-bold text-[var(--primary)]">
                         {ratePreview.snapshot.depreciation_per_mile > 0 ? formatCurrency(ratePreview.deprCost) : '—'}
                       </p>
@@ -379,7 +379,7 @@ export default function EditEntryPage() {
               <div className="mt-3 flex items-center gap-1.5">
                 <Lock size={10} className="text-[var(--on-surface-variant)] opacity-50" />
                 <p className="font-label text-[8px] uppercase tracking-wider text-[var(--on-surface-variant)] opacity-50">
-                  Changing date or mileage rebakes rates from that date&apos;s snapshot
+                  Changing the date or mileage updates the trip cost using that date&apos;s rates
                 </p>
               </div>
             </div>
@@ -390,7 +390,7 @@ export default function EditEntryPage() {
               <textarea
                 value={incomeDesc}
                 onChange={e => setIncomeDesc(e.target.value)}
-                placeholder="Details about this transaction..."
+                placeholder="What was this for?"
                 rows={3}
                 className="bg-transparent w-full border-none p-0 text-[var(--on-surface)] font-body focus:ring-0 focus:outline-none resize-none"
               />
@@ -403,7 +403,7 @@ export default function EditEntryPage() {
             <div className="flex justify-between items-center bg-[var(--surface-container-low)] squircle p-5">
               <div>
                 <label className={`${labelCls} mb-0.5`}>Taxable Income</label>
-                <p className="text-xs text-[var(--on-surface-variant)]/60 font-medium">Apply standard SE tax rate</p>
+                <p className="text-xs text-[var(--on-surface-variant)]/60 font-medium">Set aside tax on this income</p>
               </div>
               <button
                 type="button"
@@ -512,7 +512,7 @@ export default function EditEntryPage() {
               <textarea
                 value={expenseDesc}
                 onChange={e => setExpenseDesc(e.target.value)}
-                placeholder="Details about this expense..."
+                placeholder="What was this for?"
                 rows={3}
                 className="bg-transparent w-full border-none p-0 text-[var(--on-surface)] font-body focus:ring-0 focus:outline-none resize-none"
               />
@@ -574,8 +574,7 @@ export default function EditEntryPage() {
                 <div>
                   <p className="font-headline font-bold text-sm text-[var(--on-surface)] mb-1">Delete this entry?</p>
                   <p className="font-body text-xs text-[var(--on-surface-variant)] leading-relaxed">
-                    This action cannot be undone.
-                    {entryType === 'income' && ' Baked-in rates from the linked snapshot will be lost.'}
+                    This can&apos;t be undone.
                   </p>
                 </div>
               </div>
@@ -595,7 +594,7 @@ export default function EditEntryPage() {
                   className="flex-1 py-4 squircle font-label text-[10px] font-semibold uppercase tracking-[0.1rem] text-white flex items-center justify-center gap-2 disabled:opacity-50"
                   style={{ backgroundColor: 'var(--expense)' }}
                 >
-                  {deleting ? <><Loader2 size={13} className="animate-spin" /> Deleting…</> : <><Trash2 size={13} /> Delete</>}
+                  {deleting ? <><Loader2 size={13} className="animate-spin" /> Deleting…</> : <><Trash2 size={13} /> Delete entry</>}
                 </button>
               </div>
             </div>

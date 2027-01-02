@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { fetchDashboardRaw } from '@/lib/data/dashboard'
-import { calcIrsDeduction, calcNetProfit, calcTaxSetAside } from '@/lib/utils/calculations'
+import { calcIrsDeduction, summarizeProfit } from '@/lib/utils/calculations'
+import { DEFAULT_TAX_RATE } from '@/lib/utils/constants'
 import { daysSince } from '@/lib/utils/formatters'
 import { getCached, setCached } from '@/lib/utils/query-cache'
 import { useUserSettings } from '@/lib/context/user-settings-context'
@@ -211,7 +212,7 @@ export function useDashboard(period: Period = 'month', customRange?: { start: st
     load()
   }, [])
 
-  const taxRate = raw.activeSnapshot?.tax_rate ?? 25
+  const taxRate = raw.activeSnapshot?.tax_rate ?? DEFAULT_TAX_RATE
   const snapshotDaysOld = raw.activeSnapshot ? daysSince(raw.activeSnapshot.effective_date) : 0
 
   const { start, end } = useMemo(
@@ -228,16 +229,16 @@ export function useDashboard(period: Period = 'month', customRange?: { start: st
     [raw.allExpenses, start, end]
   )
 
-  const totalIncome = useMemo(() => filteredIncome.reduce((s, r) => s + Number(r.amount), 0), [filteredIncome])
-  const taxableIncome = useMemo(() => filteredIncome.filter(r => r.is_taxable).reduce((s, r) => s + Number(r.amount), 0), [filteredIncome])
-  const totalExpenses = useMemo(() => filteredExpenses.reduce((s, r) => s + Number(r.amount), 0), [filteredExpenses])
-  const totalCogs = useMemo(() => filteredIncome.reduce((s, r) => s + Number(r.cogs ?? 0), 0), [filteredIncome])
-  const totalDepreciation = useMemo(() => filteredIncome.reduce((s, r) => s + Number(r.depreciation_cost_at_log ?? 0), 0), [filteredIncome])
+  const profitSettings = useMemo(
+    () => ({ taxRate, includeTax: includeTaxInProfit, includeDepreciation: includeDeprInProfit }),
+    [taxRate, includeTaxInProfit, includeDeprInProfit]
+  )
+  const totals = useMemo(
+    () => summarizeProfit(filteredIncome, filteredExpenses, profitSettings),
+    [filteredIncome, filteredExpenses, profitSettings]
+  )
   const totalFuelCost = useMemo(() => filteredIncome.reduce((s, r) => s + Number(r.fuel_cost_at_log ?? 0), 0), [filteredIncome])
-  const totalMileage = useMemo(() => filteredIncome.reduce((s, r) => s + Number(r.mileage ?? 0), 0), [filteredIncome])
   const irsDeduction = useMemo(() => calcIrsDeduction(filteredIncome), [filteredIncome])
-  const netProfit = useMemo(() => calcNetProfit(totalIncome, totalExpenses, includeTaxInProfit ? taxRate : 0, totalCogs, taxableIncome, includeDeprInProfit ? totalDepreciation : 0), [totalIncome, taxableIncome, totalExpenses, taxRate, totalCogs, totalDepreciation, includeDeprInProfit, includeTaxInProfit])
-  const taxSetAside = calcTaxSetAside(taxableIncome, taxRate)
 
   const weeklyBars = useMemo(
     () => getChartBars(period, raw.allIncome, raw.allExpenses),
@@ -247,26 +248,23 @@ export function useDashboard(period: Period = 'month', customRange?: { start: st
   const hustleStats = useMemo((): HustleStat[] =>
     raw.hustles.map(hustle => {
       const hustleIncome = filteredIncome.filter(r => r.hustle_id === hustle.id)
-      const inc = hustleIncome.reduce((s, r) => s + Number(r.amount), 0)
-      const taxableInc = hustleIncome.filter(r => r.is_taxable).reduce((s, r) => s + Number(r.amount), 0)
-      const exp = filteredExpenses.filter(r => r.hustle_id === hustle.id).reduce((s, r) => s + Number(r.amount), 0)
-      const cogs = hustleIncome.reduce((s, r) => s + Number(r.cogs ?? 0), 0)
-      const depr = hustleIncome.reduce((s, r) => s + Number(r.depreciation_cost_at_log ?? 0), 0)
-      return { hustle, income: inc, expenses: exp, profit: calcNetProfit(inc, exp, includeTaxInProfit ? taxRate : 0, cogs, taxableInc, includeDeprInProfit ? depr : 0) }
+      const hustleExpenses = filteredExpenses.filter(r => r.hustle_id === hustle.id)
+      const { income, expenses, netProfit } = summarizeProfit(hustleIncome, hustleExpenses, profitSettings)
+      return { hustle, income, expenses, profit: netProfit }
     }),
-    [raw.hustles, filteredIncome, filteredExpenses, taxRate, includeDeprInProfit, includeTaxInProfit]
+    [raw.hustles, filteredIncome, filteredExpenses, profitSettings]
   )
 
   return {
-    totalIncome,
-    taxableIncome,
-    totalExpenses,
-    totalCogs,
-    netProfit,
-    taxSetAside,
-    totalDepreciation,
+    totalIncome: totals.income,
+    taxableIncome: totals.taxableIncome,
+    totalExpenses: totals.expenses,
+    totalCogs: totals.cogs,
+    netProfit: totals.netProfit,
+    taxSetAside: totals.taxSetAside,
+    totalDepreciation: totals.depreciation,
     totalFuelCost,
-    totalMileage,
+    totalMileage: totals.mileage,
     irsDeduction,
     activeSnapshot: raw.activeSnapshot,
     snapshotDaysOld,

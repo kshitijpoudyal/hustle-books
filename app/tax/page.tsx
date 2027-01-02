@@ -165,7 +165,7 @@ export default function TaxPage() {
             <StatCard
               label="Estimated Tax"
               value={formatCurrency(taxSetAside)}
-              sub={activeSnapshot ? `${formatTaxRate(activeSnapshot.tax_rate)} SE rate` : undefined}
+              sub={activeSnapshot ? `${formatTaxRate(activeSnapshot.tax_rate)}, before deductions` : undefined}
               accent
               height="h-36"
               loading={loading}
@@ -173,7 +173,7 @@ export default function TaxPage() {
             <StatCard
               label="Taxable Income"
               value={formatCurrency(taxableIncome)}
-              sub="Is taxable entries"
+              sub="Income marked taxable"
               height="h-36"
               loading={loading}
             />
@@ -207,7 +207,7 @@ export default function TaxPage() {
                 <div className="flex justify-between items-center">
                   <div>
                     <p className="font-headline font-semibold text-sm text-[var(--primary)]">Taxable Income</p>
-                    <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">Subject to self-employment tax</p>
+                    <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">Marked taxable</p>
                   </div>
                   <span className="font-headline font-black text-base text-[var(--primary)]">{formatCurrency(taxableIncome)}</span>
                 </div>
@@ -215,7 +215,7 @@ export default function TaxPage() {
                 <div className="flex justify-between items-center">
                   <div>
                     <p className="font-headline font-semibold text-sm text-[var(--on-surface-variant)]">Non-Taxable Income</p>
-                    <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">Excluded from SE tax</p>
+                    <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">Not included in the tax estimate</p>
                   </div>
                   <span className="font-headline font-black text-base text-[var(--on-surface-variant)]">{formatCurrency(nonTaxableIncome)}</span>
                 </div>
@@ -242,10 +242,10 @@ export default function TaxPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                {/* IRS Standard Deduction */}
+                {/* Mileage Deduction */}
                 <div className="flex justify-between items-center">
                   <div>
-                    <p className="font-headline font-semibold text-sm text-[var(--on-surface-variant)]">IRS Standard Deduction</p>
+                    <p className="font-headline font-semibold text-sm text-[var(--on-surface-variant)]">Mileage Deduction</p>
                     {irsLines.map(line => (
                       <p key={line.rate} className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">
                         {formatMileage(line.miles)} × {formatIrsRate(line.rate)}{irsLines.length > 1 && ` = ${formatCurrency(line.deduction)}`}
@@ -264,15 +264,15 @@ export default function TaxPage() {
                     </p>
                   </div>
                   <span className="font-headline font-black text-base" style={{ color: 'var(--expense)' }}>
-                    −{formatCurrency(totalDepreciation)}
+                    {totalDepreciation > 0 && '−'}{formatCurrency(totalDepreciation)}
                   </span>
                 </div>
                 <div className="h-px bg-[var(--surface-container-high)]" />
-                {/* Total IRS Fuel Cost */}
+                {/* Mileage Deduction Minus Depreciation */}
                 <div className="flex justify-between items-center">
                   <div>
-                    <p className="font-headline font-semibold text-sm" style={{ color: 'var(--secondary)' }}>Total IRS Fuel Cost</p>
-                    <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">IRS Deduction − Depreciation</p>
+                    <p className="font-headline font-semibold text-sm" style={{ color: 'var(--secondary)' }}>Mileage Deduction Minus Depreciation</p>
+                    <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60">What&apos;s left for gas and upkeep</p>
                   </div>
                   <span className="font-headline font-black text-base" style={{ color: 'var(--secondary)' }}>{formatCurrency(irsDeduction - totalDepreciation)}</span>
                 </div>
@@ -334,7 +334,7 @@ export default function TaxPage() {
             <div>
               <h2 className="font-headline font-black text-4xl text-[var(--primary)] tracking-tight">Tax Summary</h2>
               <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] mt-2">
-                {periodLabel} · {activeSnapshot ? `${formatTaxRate(activeSnapshot.tax_rate)} SE rate` : 'No rate snapshot'}{irsRates && ` · ${irsRates} IRS rate`}
+                {periodLabel} · {activeSnapshot ? `${formatTaxRate(activeSnapshot.tax_rate)} set-aside rate` : 'No rates set'}{irsRates && ` · ${irsRates} IRS rate`}
               </p>
             </div>
             {!yearsLoading && options.length > 0 && (
@@ -347,7 +347,7 @@ export default function TaxPage() {
             <StatCard
               label="Estimated Tax"
               value={formatCurrency(taxSetAside)}
-              sub={activeSnapshot ? `${formatTaxRate(activeSnapshot.tax_rate)} of taxable income` : undefined}
+              sub={activeSnapshot ? `${formatTaxRate(activeSnapshot.tax_rate)} of taxable income, before deductions` : undefined}
               accent
               height="h-36"
               loading={loading}
@@ -388,7 +388,7 @@ export default function TaxPage() {
                   <div className="flex justify-between items-center">
                     <div>
                       <p className="font-headline font-semibold text-base text-[var(--primary)]">Taxable Income</p>
-                      <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">Subject to self-employment tax</p>
+                      <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">Marked taxable</p>
                     </div>
                     <span className="font-headline font-black text-xl text-[var(--primary)]">{formatCurrency(taxableIncome)}</span>
                   </div>
@@ -396,7 +396,7 @@ export default function TaxPage() {
                   <div className="flex justify-between items-center">
                     <div>
                       <p className="font-headline font-semibold text-base text-[var(--on-surface-variant)]">Non-Taxable Income</p>
-                      <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">Excluded from SE tax</p>
+                      <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">Not included in the tax estimate</p>
                     </div>
                     <span className="font-headline font-black text-xl text-[var(--on-surface-variant)]">{formatCurrency(nonTaxableIncome)}</span>
                   </div>
@@ -424,10 +424,10 @@ export default function TaxPage() {
                 <div className="space-y-4">{[1,2,3].map(i => <div key={i} className="h-10 rounded-full bg-[var(--surface-container-high)] animate-pulse" />)}</div>
               ) : (
                 <div className="space-y-4">
-                  {/* IRS Standard Deduction */}
+                  {/* Mileage Deduction */}
                   <div className="flex justify-between items-center">
                     <div>
-                      <p className="font-headline font-semibold text-base text-[var(--on-surface-variant)]">IRS Standard Deduction</p>
+                      <p className="font-headline font-semibold text-base text-[var(--on-surface-variant)]">Mileage Deduction</p>
                       {irsLines.map(line => (
                         <p key={line.rate} className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">
                           {formatMileage(line.miles)} × {formatIrsRate(line.rate)}{irsLines.length > 1 && ` = ${formatCurrency(line.deduction)}`}
@@ -445,14 +445,14 @@ export default function TaxPage() {
                         {formatMileage(totalMileage)} × {activeSnapshot?.depreciation_per_mile ? `$${activeSnapshot.depreciation_per_mile}/mi` : '—'}
                       </p>
                     </div>
-                    <span className="font-headline font-black text-xl" style={{ color: 'var(--expense)' }}>−{formatCurrency(totalDepreciation)}</span>
+                    <span className="font-headline font-black text-xl" style={{ color: 'var(--expense)' }}>{totalDepreciation > 0 && '−'}{formatCurrency(totalDepreciation)}</span>
                   </div>
                   <div className="h-px bg-[var(--surface-container-high)]" />
-                  {/* Total IRS Fuel Cost */}
+                  {/* Mileage Deduction Minus Depreciation */}
                   <div className="flex justify-between items-center">
                     <div>
-                      <p className="font-headline font-semibold text-base" style={{ color: 'var(--secondary)' }}>Total IRS Fuel Cost</p>
-                      <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">IRS Deduction − Depreciation</p>
+                      <p className="font-headline font-semibold text-base" style={{ color: 'var(--secondary)' }}>Mileage Deduction Minus Depreciation</p>
+                      <p className="font-label text-[9px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mt-0.5">What&apos;s left for gas and upkeep</p>
                     </div>
                     <span className="font-headline font-black text-xl" style={{ color: 'var(--secondary)' }}>{formatCurrency(irsDeduction - totalDepreciation)}</span>
                   </div>

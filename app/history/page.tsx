@@ -17,7 +17,8 @@ import { useExpenses } from '@/lib/hooks/use-expenses'
 import { useHustles } from '@/lib/hooks/use-hustles'
 import { useFeatureFlags } from '@/lib/context/feature-flags-context'
 import { formatCurrency } from '@/lib/utils/formatters'
-import { calcTaxSetAside, calcNetProfit } from '@/lib/utils/calculations'
+import { useProfitSettings } from '@/lib/hooks/use-profit-settings'
+import { summarizeProfit } from '@/lib/utils/calculations'
 import { MobileTransactionRow, DesktopTransactionRow, MobileTransactionRowSkeleton, DesktopTransactionRowSkeleton } from '@/components/transaction-row'
 import StatCard from '@/components/shared/stat-card'
 import type { IncomeEntry, ExpenseEntry } from '@/lib/types'
@@ -39,7 +40,6 @@ const DATE_RANGE_LABELS: Record<DateRange, string> = {
   all: 'All Time',
 }
 
-const TAX_RATE_ESTIMATE = 0.25
 const DESKTOP_PAGE_SIZE = 15
 const MOBILE_PAGE_STEP = 8
 
@@ -196,20 +196,13 @@ export default function HistoryPage() {
     )
   }, [tab, incomeEntries, expenseEntries, search])
 
-  const totalIncome = useMemo(
-    () => (tab !== 'expenses' ? incomeEntries : []).reduce((s, e) => s + Number(e.amount), 0),
-    [tab, incomeEntries]
+  const { profitSettings, loading: profitSettingsLoading } = useProfitSettings()
+  const { income: totalIncome, expenses: totalExpenses, cogs: totalCogs, taxSetAside: taxEst, netProfit } = useMemo(
+    () => summarizeProfit(tab !== 'expenses' ? incomeEntries : [], tab !== 'income' ? expenseEntries : [], profitSettings),
+    [tab, incomeEntries, expenseEntries, profitSettings]
   )
-  const totalExpenses = useMemo(
-    () => (tab !== 'income' ? expenseEntries : []).reduce((s, e) => s + Number(e.amount), 0),
-    [tab, expenseEntries]
-  )
-  const taxableIncome = useMemo(
-    () => (tab !== 'expenses' ? incomeEntries : []).filter(e => e.is_taxable).reduce((s, e) => s + Number(e.amount), 0),
-    [tab, incomeEntries]
-  )
-  const taxEst = calcTaxSetAside(taxableIncome, TAX_RATE_ESTIMATE * 100)
-  const netProfit = calcNetProfit(totalIncome, totalExpenses, TAX_RATE_ESTIMATE * 100, 0, taxableIncome)
+  const summaryLoading = loading || profitSettingsLoading
+  const expensesSub = totalCogs > 0 ? `+ ${formatCurrency(totalCogs)} cost of goods` : undefined
 
   const isFiltered = tab !== 'all' || dateRange !== 'all' || !!hustleFilter
 
@@ -261,6 +254,20 @@ export default function HistoryPage() {
     ...hustles.map(h => ({ value: h.id, label: h.name })),
   ]
 
+  const query = search.trim()
+  const hasCriteria = isFiltered || !!query
+  const noMatchTitle = query ? `No matches for "${query}"` : 'No entries match these filters'
+  const noMatchHint = query ? 'Try another word or clear the search.' : 'Clear the filters to see everything.'
+  const clearButton = (
+    <button
+      type="button"
+      onClick={() => { setSearch(''); setDateRange('all'); setHustleFilter(''); handleTabChange('all') }}
+      className="inline-block px-6 py-3 rounded-full font-semibold text-sm bg-[var(--surface-container-highest)] text-[var(--primary)]"
+    >
+      {query && !isFiltered ? 'Clear search' : 'Clear filters'}
+    </button>
+  )
+
   return (
     <div className="min-h-screen bg-[var(--surface)]">
 
@@ -273,29 +280,31 @@ export default function HistoryPage() {
           <section className="grid grid-cols-2 gap-3">
                       <StatCard
             label="Net Profit"
-            value={formatCurrency(netProfit, 'USD', true)}
-            valueColor="var(--secondary)"
+            value={formatCurrency(netProfit)}
+            valueColor={netProfit >= 0 ? 'var(--secondary)' : 'var(--expense)'}
             height="h-32"
-            loading={loading}
+            loading={summaryLoading}
           />
           <StatCard
             label="Total Income"
-            value={formatCurrency(totalIncome, 'USD', true)}
+            value={formatCurrency(totalIncome)}
             height="h-32"
-            loading={loading}
+            loading={summaryLoading}
           />
           <StatCard
             label="Total Expenses"
-            value={formatCurrency(totalExpenses, 'USD', true)}
+            value={formatCurrency(totalExpenses)}
             valueColor="var(--expense)"
+            sub={expensesSub}
             height="h-32"
-            loading={loading}
+            loading={summaryLoading}
           />
           <StatCard
             label="Tax Estimate"
-            value={formatCurrency(taxEst, 'USD', true)}
+            value={formatCurrency(taxEst)}
+            sub="Before deductions"
             height="h-32"
-            loading={loading}
+            loading={summaryLoading}
           />
           </section>
 
@@ -408,18 +417,20 @@ export default function HistoryPage() {
             ) : merged.length === 0 ? (
               <div className="py-16 text-center">
                 <p className="font-label text-[10px] uppercase tracking-[0.06rem] text-[var(--on-surface-variant)]">
-                  Nothing logged yet
+                  {hasCriteria ? noMatchTitle : 'Nothing logged yet'}
                 </p>
                 <p className="text-xs text-[var(--on-surface-variant)] opacity-50 mt-1 mb-6">
-                  Tap Log to record your first entry
+                  {hasCriteria ? noMatchHint : 'Tap Log to record your first entry'}
                 </p>
-                <Link
-                  href="/log"
-                  className="inline-block px-6 py-3 rounded-full font-semibold text-sm text-white"
-                  style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
-                >
-                  Log entry
-                </Link>
+                {hasCriteria ? clearButton : (
+                  <Link
+                    href="/log"
+                    className="inline-block px-6 py-3 rounded-full font-semibold text-sm text-white"
+                    style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-container) 100%)' }}
+                  >
+                    Log entry
+                  </Link>
+                )}
               </div>
             ) : (
               <>
@@ -436,7 +447,7 @@ export default function HistoryPage() {
                     onClick={() => setMobileVisible(v => v + MOBILE_PAGE_STEP)}
                     className="w-full py-3 rounded-full bg-[var(--surface-container-low)] font-label text-[10px] uppercase tracking-[0.08rem] text-[var(--on-surface-variant)] mt-1"
                   >
-                    Load More History
+                    Show more
                   </button>
                 )}
               </>
@@ -453,7 +464,7 @@ export default function HistoryPage() {
         <div className="flex items-end justify-between pt-10 mb-10">
           <div>
             <p className="font-label text-[10px] uppercase tracking-widest text-[var(--on-surface-variant)] opacity-60 mb-2">
-              Transaction Archive
+              All your entries
             </p>
             <h1 className="font-headline font-black text-5xl text-[var(--primary)] tracking-tight">
               History
@@ -465,29 +476,31 @@ export default function HistoryPage() {
         <section className="grid grid-cols-4 gap-6 mb-8">
           <StatCard
             label="Net Profit"
-            value={formatCurrency(netProfit, 'USD', true)}
-            valueColor="var(--secondary)"
+            value={formatCurrency(netProfit)}
+            valueColor={netProfit >= 0 ? 'var(--secondary)' : 'var(--expense)'}
             height="h-32"
-            loading={loading}
+            loading={summaryLoading}
           />
           <StatCard
             label="Total Income"
-            value={formatCurrency(totalIncome, 'USD', true)}
+            value={formatCurrency(totalIncome)}
             height="h-32"
-            loading={loading}
+            loading={summaryLoading}
           />
           <StatCard
             label="Total Expenses"
-            value={formatCurrency(totalExpenses, 'USD', true)}
+            value={formatCurrency(totalExpenses)}
             valueColor="var(--expense)"
+            sub={expensesSub}
             height="h-32"
-            loading={loading}
+            loading={summaryLoading}
           />
           <StatCard
             label="Tax Estimate"
-            value={formatCurrency(taxEst, 'USD', true)}
+            value={formatCurrency(taxEst)}
+            sub="Before deductions"
             height="h-32"
-            loading={loading}
+            loading={summaryLoading}
           />
         </section>
 
@@ -568,11 +581,12 @@ export default function HistoryPage() {
           ) : merged.length === 0 ? (
             <div className="py-20 text-center squircle bg-[var(--surface-container-low)]">
               <p className="font-label text-[10px] uppercase tracking-[0.06rem] text-[var(--on-surface-variant)]">
-                No entries found
+                {hasCriteria ? noMatchTitle : 'Nothing logged yet'}
               </p>
               <p className="text-sm text-[var(--on-surface-variant)] opacity-50 mt-1">
-                Try adjusting your filters
+                {hasCriteria ? noMatchHint : 'Use Log to record your first entry'}
               </p>
+              {hasCriteria && <div className="mt-6">{clearButton}</div>}
             </div>
           ) : (
             <div className="space-y-6">

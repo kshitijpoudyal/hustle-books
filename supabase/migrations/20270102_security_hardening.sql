@@ -96,7 +96,9 @@ CREATE POLICY "Users can delete own expenses"
 -- ── 4. Nightly reset of the demo account ────────────────────────────────────
 -- Anyone can sign in to the demo account and change what the next visitor sees.
 -- Put its data back every night. Dates are relative to the day it runs, so the
--- dashboard always has recent activity. This touches only the demo account.
+-- dashboard always has recent activity. Entries from the last week never fall
+-- before the 1st, so the current month has numbers even when it has just begun.
+-- This touches only the demo account.
 CREATE OR REPLACE FUNCTION public.reset_demo_account()
 RETURNS void
 LANGUAGE plpgsql
@@ -156,7 +158,9 @@ BEGIN
   INSERT INTO income
     (user_id, hustle_id, amount, description, mileage, cogs, is_taxable, date,
      rate_snapshot_id, fuel_cost_at_log, depreciation_cost_at_log)
-  SELECT demo, h.id, v.amount, v.description, v.mileage, v.cogs, true, current_date - v.days_ago,
+  SELECT demo, h.id, v.amount, v.description, v.mileage, v.cogs, true, CASE WHEN v.days_ago <= 7
+           THEN greatest(current_date - v.days_ago, date_trunc('month', current_date)::date)
+           ELSE current_date - v.days_ago END,
          CASE WHEN v.mileage IS NOT NULL THEN snapshot END,
          round(v.mileage * 3.89 / 32, 2),
          round(v.mileage * 0.08, 2)
@@ -193,7 +197,9 @@ BEGIN
   JOIN hustles h ON h.user_id = demo AND h.name = v.hustle;
 
   INSERT INTO expenses (user_id, hustle_id, amount, category, description, is_recurring, date)
-  SELECT demo, h.id, v.amount, v.category, v.description, v.is_recurring, current_date - v.days_ago
+  SELECT demo, h.id, v.amount, v.category, v.description, v.is_recurring, CASE WHEN v.days_ago <= 7
+           THEN greatest(current_date - v.days_ago, date_trunc('month', current_date)::date)
+           ELSE current_date - v.days_ago END
   FROM (VALUES
     ('DoorDash', 68.40, 'fuel', 'Gas fill-up', false, 3),
     ('DoorDash', 71.20, 'fuel', 'Gas fill-up', false, 18),

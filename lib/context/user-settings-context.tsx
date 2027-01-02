@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { getIrsRateForDate } from '@/lib/utils/calculations'
 import type { Profile } from '@/lib/types'
 
 type UserSettings = Profile['settings']
@@ -84,15 +85,16 @@ export function UserSettingsProvider({ children }: { children: React.ReactNode }
         .limit(1)
 
       if (!snapshots || snapshots.length === 0) {
+        const effectiveDate = new Date().toISOString().split('T')[0]
         await supabase.from('rate_snapshots').insert({
           user_id: user.id,
           label: 'My Rates',
           gas_price: 3.89,
           mpg: 30,
-          irs_rate: 0.67,
+          irs_rate: getIrsRateForDate(effectiveDate),
           tax_rate: 25,
           depreciation_per_mile: 0,
-          effective_date: new Date().toISOString().split('T')[0],
+          effective_date: effectiveDate,
           is_locked: false,
           notes: null,
         })

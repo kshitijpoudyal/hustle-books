@@ -257,7 +257,7 @@ export default function OnboardingWizard({ onComplete }: OnboardingWizardProps) 
                     className={inputCls}
                   />
                   <p className="font-label text-[9px] mt-2 uppercase tracking-widest" style={{ color: 'var(--on-surface-variant)', opacity: 0.55 }}>
-                    Self-employment tax is typically 25–30%. This is an estimate only.
+                    Many people set aside 25–30% of income. This is an estimate only.
                   </p>
                 </div>
               </div>

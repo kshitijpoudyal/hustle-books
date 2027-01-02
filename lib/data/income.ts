@@ -1,3 +1,4 @@
+import { saveErrorMessage } from '@/lib/utils/errors'
 import { createClient } from '@/lib/supabase/client'
 import type { IncomeEntry } from '@/lib/types'
 
@@ -41,7 +42,7 @@ export interface IncomeInsertPayload {
 export async function insertIncome(payload: IncomeInsertPayload): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('income').insert(payload)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }
 
 export async function updateIncome(
@@ -50,7 +51,7 @@ export async function updateIncome(
 ): Promise<string | null> {
   const supabase = createClient()
   const { error } = await supabase.from('income').update(payload).eq('id', id)
-  return error?.message ?? null
+  return saveErrorMessage(error)
 }
 
 /** Deletes the entry and returns the receipt it pointed to, so the file can be deleted too. */
@@ -62,5 +63,5 @@ export async function deleteIncome(id: string): Promise<{ error: string | null; 
     .eq('id', id)
     .select('receipt_image_url')
     .maybeSingle()
-  return { error: error?.message ?? null, receipt: data?.receipt_image_url ?? null }
+  return { error: saveErrorMessage(error), receipt: data?.receipt_image_url ?? null }
 }

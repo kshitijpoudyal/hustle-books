@@ -84,7 +84,7 @@ export default function InstallBanner() {
             Add to Home Screen
           </p>
           <p className="font-body text-white/60 text-xs mt-0.5 leading-tight">
-            Install HustleBooks for offline access
+            Opens like an app from your home screen
           </p>
         </div>
 

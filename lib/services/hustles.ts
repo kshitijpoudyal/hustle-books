@@ -11,7 +11,7 @@ export async function createHustle(
   data: { name: string; color: string; icon: string; category?: HustleCategory | null }
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const userId = await getAuthUserId()
-  if (!userId) return { ok: false, error: 'Not authenticated' }
+  if (!userId) return { ok: false, error: "You've been signed out. Sign in again." }
   const error = await insertHustle(userId, data)
   if (error) return { ok: false, error }
   return { ok: true }
