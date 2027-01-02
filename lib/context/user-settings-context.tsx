@@ -3,6 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { getIrsRateForDate } from '@/lib/utils/calculations'
+import { RIDE_COSTS_DEFAULT_START } from '@/lib/utils/constants'
+import { localDateStr } from '@/lib/utils/dates'
 import type { Profile } from '@/lib/types'
 
 type UserSettings = Profile['settings']
@@ -17,6 +19,8 @@ interface UserSettingsContextValue {
   includeTaxInProfit: boolean
   showCalculatorFab: boolean
   goalAnimations: boolean
+  /** First date on which a ride's full car cost comes off profit */
+  rideCostsFrom: string
 }
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -46,6 +50,7 @@ const UserSettingsContext = createContext<UserSettingsContextValue>({
   includeTaxInProfit: true,
   showCalculatorFab: true,
   goalAnimations: true,
+  rideCostsFrom: RIDE_COSTS_DEFAULT_START,
 })
 
 export function UserSettingsProvider({ children }: { children: React.ReactNode }) {
@@ -85,7 +90,7 @@ export function UserSettingsProvider({ children }: { children: React.ReactNode }
         .limit(1)
 
       if (!snapshots || snapshots.length === 0) {
-        const effectiveDate = new Date().toISOString().split('T')[0]
+        const effectiveDate = localDateStr()
         await supabase.from('rate_snapshots').insert({
           user_id: user.id,
           label: 'My Rates',
@@ -122,6 +127,7 @@ export function UserSettingsProvider({ children }: { children: React.ReactNode }
       includeTaxInProfit: settings?.include_tax_in_profit ?? true,
       showCalculatorFab: settings?.show_calculator_fab ?? true,
       goalAnimations: settings?.goal_animations ?? true,
+      rideCostsFrom: settings?.ride_costs_from || RIDE_COSTS_DEFAULT_START,
     }}>
       {children}
     </UserSettingsContext.Provider>

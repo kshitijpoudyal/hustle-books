@@ -3,20 +3,24 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { toast } from 'sonner'
-import { Loader2, ArrowLeft, Trash2, Lock } from 'lucide-react'
+import { Loader2, ArrowLeft, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useHustles } from '@/lib/hooks/use-hustles'
-import { useIncome } from '@/lib/hooks/use-income'
+import { useEntry } from '@/lib/hooks/use-entry'
+import { useRideForm } from '@/lib/hooks/use-ride-form'
+import { useUserSettings } from '@/lib/context/user-settings-context'
+import { getEntry } from '@/lib/services/income'
 import { useExpenses } from '@/lib/hooks/use-expenses'
 import { ImageAttachment } from '@/components/image-attachment'
-import { useRates } from '@/lib/hooks/use-rates'
-import { resolveSnapshot } from '@/lib/utils/rate-resolver'
-import { calcFuelCost, calcDepreciationCost, calcNetMargin, calcMileagePreviewTotal } from '@/lib/utils/calculations'
-import { formatCurrency } from '@/lib/utils/formatters'
+import { calcNetMargin } from '@/lib/utils/calculations'
 import { EXPENSE_CATEGORIES } from '@/lib/utils/constants'
 import FieldError from '@/components/shared/field-error'
+import RideFields from '@/components/log/ride-fields'
+import CarReceiptNote from '@/components/log/car-receipt-note'
 import { focusFirstInvalid } from '@/lib/utils/focus-invalid'
-import type { IncomeEntry, ExpenseEntry } from '@/lib/types'
+import type { Entry } from '@/lib/services/income'
+import type { RideErrors } from '@/lib/hooks/use-ride-form'
+import type { ExpenseEntry } from '@/lib/types'
 
 type EntryType = 'income' | 'expense'
 
@@ -52,24 +56,25 @@ export default function EditEntryPage() {
   const id = params.id as string
 
   const { hustles, loading: hustlesLoading } = useHustles()
-  const { updateIncome, deleteIncome } = useIncome()
+  const { updateEntry, deleteEntry } = useEntry()
   const { updateExpense, deleteExpense } = useExpenses()
-  const { snapshots, loading: ratesLoading } = useRates()
+  const { rideCostsFrom } = useUserSettings()
 
   const [entryType, setEntryType] = useState<EntryType | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
-  const [errors, setErrors] = useState<{ hustle?: string; amount?: string; date?: string }>({})
+  const [errors, setErrors] = useState<{ hustle?: string; amount?: string; date?: string } & RideErrors>({})
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
-  // Income fields
+  // Income fields. An unpaid ride uses the same form, with no amount.
+  const [entry, setEntry] = useState<Entry | null>(null)
   const [incomeHustleId, setIncomeHustleId] = useState('')
   const [incomeAmount, setIncomeAmount] = useState('')
   const [incomeCogs, setIncomeCogs] = useState('')
   const [incomeDesc, setIncomeDesc] = useState('')
-  const [incomeMileage, setIncomeMileage] = useState('')
   const [incomeDate, setIncomeDate] = useState('')
+  const ride = useRideForm(incomeDate, entry?.trip ?? null)
   const [incomeTaxable, setIncomeTaxable] = useState(true)
   const [incomeReceiptUrl, setIncomeReceiptUrl] = useState<string | null>(null)
 
@@ -87,23 +92,19 @@ export default function EditEntryPage() {
       const supabase = createClient()
       setLoading(true)
 
-      const { data: incomeData } = await supabase
-        .from('income')
-        .select('*')
-        .eq('id', id)
-        .maybeSingle()
-
-      if (incomeData) {
-        const entry = incomeData as IncomeEntry
+      const found = await getEntry(id)
+      if (found) {
+        const { income, trip } = found
+        setEntry(found)
         setEntryType('income')
-        setIncomeHustleId(entry.hustle_id)
-        setIncomeAmount(String(entry.amount))
-        setIncomeCogs(entry.cogs != null ? String(entry.cogs) : '')
-        setIncomeDesc(entry.description ?? '')
-        setIncomeMileage(entry.mileage != null ? String(entry.mileage) : '')
-        setIncomeDate(entry.date)
-        setIncomeTaxable(entry.is_taxable)
-        setIncomeReceiptUrl(entry.receipt_image_url ?? null)
+        setIncomeHustleId(income?.hustle_id ?? trip?.hustle_id ?? '')
+        setIncomeAmount(income ? String(income.amount) : '')
+        setIncomeCogs(income?.cogs != null ? String(income.cogs) : '')
+        setIncomeDesc((income ? income.description : trip?.purpose) ?? '')
+        setIncomeDate(income?.date ?? trip?.date ?? '')
+        setIncomeTaxable(income?.is_taxable ?? true)
+        setIncomeReceiptUrl(income?.receipt_image_url ?? null)
+        ride.fill(trip)
         setLoading(false)
         return
       }
@@ -132,20 +133,7 @@ export default function EditEntryPage() {
       router.push('/history')
     }
     load()
-  }, [id, router])
-
-  const ratePreview = useMemo(() => {
-    if (entryType !== 'income') return null
-    const miles = parseFloat(incomeMileage)
-    if (!miles || miles <= 0 || ratesLoading || !incomeDate) return null
-    const snapshot = resolveSnapshot(snapshots, new Date(incomeDate + 'T00:00:00'))
-    if (!snapshot) return null
-    return {
-      snapshot,
-      fuelCost: calcFuelCost(miles, snapshot),
-      deprCost: calcDepreciationCost(miles, snapshot),
-    }
-  }, [entryType, incomeMileage, incomeDate, snapshots, ratesLoading])
+  }, [id, router]) // eslint-disable-line react-hooks/exhaustive-deps -- load once per entry, not on every keystroke
 
   const activeHustles = hustles.filter(h => h.is_active)
   const selectedHustle = useMemo(
@@ -163,25 +151,31 @@ export default function EditEntryPage() {
 
   async function handleIncomeSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!entry) return
     const amount = parseFloat(incomeAmount)
+    const paid = !!entry.income || incomeAmount.trim() !== ''
     if (!validate({
       hustle: incomeHustleId ? undefined : 'Choose a hustle',
-      amount: amount > 0 ? undefined : 'Enter an amount above $0',
+      amount: paid
+        ? (amount > 0 ? undefined : 'Enter an amount above $0')
+        : !ride.hasRide ? 'Enter an amount, or miles for an unpaid drive'
+        : incomeReceiptUrl ? 'A receipt needs an amount. Enter one or remove the receipt.'
+        : undefined,
       date: incomeDate ? undefined : 'Choose a date',
+      ...ride.findErrors(),
     })) return
     setSubmitting(true)
-    const miles = parseFloat(incomeMileage)
-    const cogs = isReselling ? (parseFloat(incomeCogs) || null) : null
-    const ok = await updateIncome(id, {
+    const ok = await updateEntry(entry, {
       hustle_id: incomeHustleId,
-      amount,
-      description: incomeDesc.trim() || null,
-      mileage: miles > 0 ? miles : null,
-      cogs,
       date: incomeDate,
-      mileage_method: 'actual',
-      is_taxable: incomeTaxable,
-      receipt_image_url: incomeReceiptUrl,
+      description: incomeDesc.trim() || null,
+      payment: paid ? {
+        amount,
+        cogs: isReselling ? (parseFloat(incomeCogs) || null) : null,
+        is_taxable: incomeTaxable,
+        receipt_image_url: incomeReceiptUrl,
+      } : null,
+      ride: ride.ride,
     })
     setSubmitting(false)
     if (ok) { toast.success('Entry updated'); router.push('/history') }
@@ -211,7 +205,7 @@ export default function EditEntryPage() {
   async function handleDelete() {
     setDeleting(true)
     let ok = false
-    if (entryType === 'income') ok = await deleteIncome(id)
+    if (entryType === 'income' && entry) ok = await deleteEntry(entry)
     else if (entryType === 'expense') ok = await deleteExpense(id)
     setDeleting(false)
     if (ok) { toast.success('Entry deleted'); router.push('/history') }
@@ -236,7 +230,7 @@ export default function EditEntryPage() {
             <ArrowLeft size={18} />
           </button>
           <p className="font-label text-[11px] font-semibold uppercase tracking-[0.15rem] text-[var(--primary)]">
-            Edit {entryType === 'income' ? 'Income' : 'Expense'}
+            Edit {entryType === 'expense' ? 'Expense' : entry?.trip ? 'Ride' : 'Income'}
           </p>
           <button
             type="button"
@@ -347,63 +341,18 @@ export default function EditEntryPage() {
               <FieldError message={errors.date} />
             </div>
 
-            {/* Mileage */}
-            <div className="bg-[var(--surface-container-low)] squircle p-5">
-              <label className={labelCls}>Mileage (Optional)</label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.1"
-                min="0"
-                placeholder="Enter miles driven"
-                value={incomeMileage}
-                onChange={e => setIncomeMileage(e.target.value)}
-                className={bareInput}
+            {/* Ride */}
+            <div>
+              <RideFields
+                form={ride}
+                errors={errors}
+                onEdit={() => setErrors(v => ({ ...v, miles: undefined, odometer: undefined, tolls: undefined, amount: undefined }))}
               />
-
-              {ratePreview && (
-                <div
-                  className="mt-4 p-4 squircle"
-                  style={{ backgroundColor: 'rgba(228,226,221,0.5)', border: '1px solid rgba(196,198,207,0.15)' }}
-                >
-                  <div className="flex justify-between items-center mb-3">
-                    <span className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
-                      Estimated trip cost
-                    </span>
-                    <span
-                      className="px-2 py-0.5 rounded-full font-label text-[11px] font-bold"
-                      style={{ backgroundColor: 'rgba(0,106,104,0.1)', color: 'var(--secondary)' }}
-                    >
-                      RECALCULATED ON SAVE
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div>
-                      <p className="font-label text-[11px] text-[var(--on-surface-variant)] ">FUEL</p>
-                      <p className="text-xs font-bold text-[var(--primary)]">{formatCurrency(ratePreview.fuelCost)}</p>
-                    </div>
-                    <div>
-                      <p className="font-label text-[11px] text-[var(--on-surface-variant)] ">DEPRECIATION</p>
-                      <p className="text-xs font-bold text-[var(--primary)]">
-                        {ratePreview.snapshot.depreciation_per_mile > 0 ? formatCurrency(ratePreview.deprCost) : '—'}
-                      </p>
-                    </div>
-                    <div style={{ borderLeft: '1px solid rgba(196,198,207,0.2)' }}>
-                      <p className="font-label text-[11px] text-[var(--on-surface-variant)] ">TOTAL</p>
-                      <p className="text-xs font-black" style={{ color: 'var(--secondary)' }}>
-                        {formatCurrency(calcMileagePreviewTotal(ratePreview.fuelCost, ratePreview.deprCost, ratePreview.snapshot.depreciation_per_mile))}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-3 flex items-center gap-1.5">
-                <Lock size={10} className="text-[var(--on-surface-variant)] " />
-                <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
-                  Changing the date or mileage updates the trip cost using that date&apos;s rates
+              {entry?.trip && (
+                <p className="text-xs leading-relaxed text-[var(--on-surface-variant)] mt-2 px-5">
+                  The saved cost stays the same unless you change the miles or the date.
                 </p>
-              </div>
+              )}
             </div>
 
             {/* Notes */}
@@ -516,6 +465,7 @@ export default function EditEntryPage() {
                 </select>
                 <span className="absolute right-0 text-[var(--on-surface-variant)]"><ChevronDown /></span>
               </div>
+              <CarReceiptNote category={expenseCategory} date={expenseDate} rideCostsFrom={rideCostsFrom} />
             </div>
 
             {/* Date */}
@@ -600,7 +550,7 @@ export default function EditEntryPage() {
                 <div>
                   <p className="font-headline font-bold text-sm text-[var(--on-surface)] mb-1">Delete this entry?</p>
                   <p className="font-body text-xs text-[var(--on-surface-variant)] leading-relaxed">
-                    This can&apos;t be undone.
+                    {entryType === 'income' && entry?.income && entry.trip ? 'The payment and its ride are both deleted. ' : ''}This can&apos;t be undone.
                   </p>
                 </div>
               </div>

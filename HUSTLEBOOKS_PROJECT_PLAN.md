@@ -50,6 +50,9 @@ This means: if you logged 100 DoorDash trips at $3.50/gal, then update to $3.80,
 
 ## 3. Database Schema
 
+> **Changed January 2027:** rides have their own `trips` table, and their gas, wear, upkeep and tolls are saved there, not on `income`.
+> See `supabase/migrations/20270102140000_rides_and_tax_years.sql` and the "Rate Snapshot System" and "Database" sections of CLAUDE.md. Where this document differs, those win.
+
 ### Tables
 
 ```sql
@@ -867,6 +870,9 @@ That's it. No other secrets needed for MVP.
 ---
 
 ## 12. Rate System — Quick Reference for Developers
+
+> **Changed January 2027:** rides have their own `trips` table, and their gas, wear, upkeep and tolls are saved there, not on `income`.
+> See `supabase/migrations/20270102140000_rides_and_tax_years.sql` and the "Rate Snapshot System" and "Database" sections of CLAUDE.md. Where this document differs, those win.
 
 ### The Golden Rule
 **Never calculate fuel cost or depreciation from "current" rates. Always use the snapshot that was active on the entry's date, and bake in the results.**

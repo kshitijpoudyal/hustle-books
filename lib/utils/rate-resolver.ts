@@ -1,16 +1,11 @@
-import { RateSnapshot } from '@/lib/types'
+import type { RateSnapshot } from '@/lib/types'
 
-// Given a list of snapshots (sorted by effective_date desc) and a target date,
-// find the active snapshot. This is the most recent snapshot where
-// effective_date <= targetDate.
-export function resolveSnapshot(
-  snapshots: RateSnapshot[],
-  targetDate: Date
-): RateSnapshot | null {
-  const sorted = [...snapshots].sort(
-    (a, b) => new Date(b.effective_date).getTime() - new Date(a.effective_date).getTime()
-  )
-  return sorted.find(s => new Date(s.effective_date) <= targetDate) ?? null
+// The most recent snapshot in force on a YYYY-MM-DD date. Both sides are plain dates, so
+// they compare as text. Turning them into Date objects shifts them by the time zone.
+export function resolveSnapshot<T extends RateSnapshot>(snapshots: T[], targetDate: string): T | null {
+  return snapshots
+    .filter(s => s.effective_date <= targetDate)
+    .sort((a, b) => b.effective_date.localeCompare(a.effective_date))[0] ?? null
 }
 
 // Check if a snapshot can be edited (not locked AND no entries reference it)

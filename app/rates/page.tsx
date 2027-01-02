@@ -3,14 +3,14 @@
 import { Suspense, useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Lock, Unlock, ChevronDown, ChevronUp, AlertTriangle, RefreshCw, Sigma } from 'lucide-react'
+import { Lock, Unlock, ChevronDown, ChevronUp, AlertTriangle, Sigma } from 'lucide-react'
 import { toast } from 'sonner'
 import { useRates } from '@/lib/hooks/use-rates'
 import type { RateSnapshotWithCount } from '@/lib/hooks/use-rates'
 import FieldError from '@/components/shared/field-error'
 import { focusFirstInvalid } from '@/lib/utils/focus-invalid'
 import { getIrsRateForDate } from '@/lib/utils/calculations'
-import { createClient } from '@/lib/supabase/client'
+import { localDateStr } from '@/lib/utils/dates'
 import {
   formatDate,
   formatDollarRate,
@@ -19,16 +19,13 @@ import {
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
 interface RateFormState {
   gas_price: string
   mpg: string
   irs_rate: string
   tax_rate: string
   depreciation_per_mile: string
+  upkeep_per_mile: string
   effective_date: string
   label: string
   notes: string
@@ -42,7 +39,8 @@ function emptyForm(): RateFormState {
     irs_rate: '',
     tax_rate: '',
     depreciation_per_mile: '',
-    effective_date: today(),
+    upkeep_per_mile: '',
+    effective_date: localDateStr(),
     label: '',
     notes: '',
     is_locked: false,
@@ -56,6 +54,7 @@ function snapshotToForm(snap: RateSnapshotWithCount): RateFormState {
     irs_rate: snap.irs_rate.toString(),
     tax_rate: snap.tax_rate.toString(),
     depreciation_per_mile: snap.depreciation_per_mile.toString(),
+    upkeep_per_mile: (snap.upkeep_per_mile ?? 0).toString(),
     effective_date: snap.effective_date,
     label: snap.label ?? '',
     notes: snap.notes ?? '',
@@ -109,6 +108,7 @@ function ActiveCard({
   onCancelUnlock,
 }: ActiveCardProps) {
   const isDeprecationUnset = snap.depreciation_per_mile === 0
+  const isUpkeepUnset = !(Number(snap.upkeep_per_mile) > 0)
 
   return (
     <div className="mx-4 lg:mx-6 squircle p-6 bg-[var(--surface-container-low)]">
@@ -147,11 +147,22 @@ function ActiveCard({
           value={isDeprecationUnset ? 'Not set' : formatDollarRate(snap.depreciation_per_mile)}
           amber={isDeprecationUnset}
         />
+        <RateValue
+          label="Upkeep per mile"
+          value={isUpkeepUnset ? 'Not set' : formatDollarRate(Number(snap.upkeep_per_mile))}
+          amber={isUpkeepUnset}
+        />
       </div>
       {isDeprecationUnset && (
         <p className="flex items-start gap-2 text-sm mb-5" style={{ color: 'var(--warning)' }}>
           <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" strokeWidth={2} />
           <span>Your profit leaves out wear on your vehicle. <Link href="/settings#depreciation" className="font-semibold underline">Work out your rate</Link></span>
+        </p>
+      )}
+      {isUpkeepUnset && (
+        <p className="flex items-start gap-2 text-sm mb-5" style={{ color: 'var(--warning)' }}>
+          <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" strokeWidth={2} />
+          <span>Your rides leave out oil, tires and repairs. Add what they cost you per mile with Update rates.</span>
         </p>
       )}
 
@@ -213,9 +224,10 @@ type RateErrors = Partial<Record<keyof RateFormState, string>>
 const RATE_FIELDS: { key: Exclude<keyof RateFormState, 'is_locked'>; label: string; type: 'number' | 'date' | 'text'; step?: string; placeholder?: string }[] = [
   { key: 'gas_price', label: 'Gas price per gallon ($)', type: 'number', step: '0.001', placeholder: '3.500' },
   { key: 'mpg', label: 'Miles per gallon', type: 'number', step: '0.1', placeholder: '25.0' },
-  { key: 'irs_rate', label: 'IRS rate per mile ($)', type: 'number', step: '0.001', placeholder: getIrsRateForDate(today()).toFixed(3) },
+  { key: 'irs_rate', label: 'IRS rate per mile ($)', type: 'number', step: '0.001', placeholder: getIrsRateForDate(localDateStr()).toFixed(3) },
   { key: 'tax_rate', label: 'Tax set-aside (%)', type: 'number', step: '1', placeholder: '25' },
   { key: 'depreciation_per_mile', label: 'Depreciation per mile ($)', type: 'number', step: '0.001', placeholder: '0.000' },
+  { key: 'upkeep_per_mile', label: 'Upkeep per mile ($)', type: 'number', step: '0.001', placeholder: '0.000' },
   { key: 'effective_date', label: 'Starts on', type: 'date' },
   { key: 'label', label: 'Name (optional)', type: 'text', placeholder: 'e.g. Spring rates' },
   { key: 'notes', label: 'Notes (optional)', type: 'text', placeholder: 'Anything to remember' },
@@ -258,6 +270,11 @@ function RateForm({ form, errors, editingId, saving, onFieldChange, onSubmit }: 
             {key === 'depreciation_per_mile' && (
               <p className="text-sm text-[var(--on-surface-variant)] mt-2">
                 Not sure? Use the <Link href="/settings#depreciation" className="text-[var(--secondary)] font-semibold underline">Depreciation Calculator</Link>.
+              </p>
+            )}
+            {key === 'upkeep_per_mile' && (
+              <p className="text-sm text-[var(--on-surface-variant)] mt-2">
+                Oil, tires and repairs. Divide what you spent on them in a year by all the miles you drove that year.
               </p>
             )}
           </div>
@@ -359,6 +376,11 @@ function SnapshotRow({ snap, expanded, onToggle, onEdit, onDelete, deleting }: S
               value={snap.depreciation_per_mile === 0 ? 'Not set' : formatDollarRate(snap.depreciation_per_mile)}
               amber={snap.depreciation_per_mile === 0}
             />
+            <RateValue
+              label="Upkeep per mile"
+              value={Number(snap.upkeep_per_mile) > 0 ? formatDollarRate(Number(snap.upkeep_per_mile)) : 'Not set'}
+              amber={!(Number(snap.upkeep_per_mile) > 0)}
+            />
           </div>
 
           {snap.notes && (
@@ -404,7 +426,7 @@ function RatesSkeleton() {
       <div className="squircle p-6 mb-4 bg-[var(--surface-container-low)]">
         <div className="h-3.5 w-28 rounded bg-[var(--surface-container-high)] mb-4" />
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-5">
-          {[...Array(5)].map((_, i) => (
+          {[...Array(6)].map((_, i) => (
             <div key={i} className="space-y-1.5">
               <div className="h-2.5 w-12 rounded bg-[var(--surface-container-high)]" />
               <div className="h-6 w-16 rounded bg-[var(--surface-container-high)]" />
@@ -431,61 +453,7 @@ function RatesPageInner() {
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [pendingUnlock, setPendingUnlock] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [mileageEntryCount, setMileageEntryCount] = useState(0)
-  const [applying, setApplying] = useState(false)
-
   const formRef = useRef<HTMLDivElement>(null)
-
-  // Count all income entries with mileage
-  useEffect(() => {
-    if (loading) return
-    const supabase = createClient()
-    supabase
-      .from('income')
-      .select('id', { count: 'exact', head: true })
-      .gt('mileage', 0)
-      .then(({ count }: { count: number | null }) => setMileageEntryCount(count ?? 0))
-  }, [loading])
-
-  async function handleHistoricalApply(snapshotId: string, method: 'actual' | 'irs') {
-    const snap = snapshots.find(s => s.id === snapshotId)
-    if (!snap) return
-    setApplying(true)
-    const supabase = createClient()
-
-    const { data, error } = await supabase
-      .from('income')
-      .select('id, mileage')
-      .gt('mileage', 0)
-
-    if (error || !data) {
-      toast.error("Couldn't load your entries. Try again.")
-      setApplying(false)
-      return
-    }
-
-    const updates = data.map((row: { id: string; mileage: number | null }) => {
-      const miles = Number(row.mileage)
-      const fuelCost = method === 'irs'
-        ? miles * snap.irs_rate
-        : (miles / snap.mpg) * snap.gas_price
-      const deprCost = miles * snap.depreciation_per_mile
-      return supabase
-        .from('income')
-        .update({ fuel_cost_at_log: fuelCost, depreciation_cost_at_log: deprCost, rate_snapshot_id: snap.id })
-        .eq('id', row.id)
-    })
-
-    const results = await Promise.all(updates)
-    const failed = results.filter(r => r.error).length
-    setApplying(false)
-
-    if (failed > 0) {
-      toast.error(`${failed} entries failed to update`)
-    } else {
-      toast.success(`Updated ${data.length} ${data.length === 1 ? 'entry' : 'entries'}`)
-    }
-  }
 
   // Handle ?depr= query param from Settings depreciation calculator
   useEffect(() => {
@@ -494,7 +462,7 @@ function RatesPageInner() {
     // Start from the current rates so only depreciation changes
     setForm({
       ...(activeSnapshot ? snapshotToForm(activeSnapshot) : emptyForm()),
-      effective_date: today(), label: '', notes: '', is_locked: false,
+      effective_date: localDateStr(), label: '', notes: '', is_locked: false,
       depreciation_per_mile: depr,
     })
     setShowForm(true)
@@ -511,7 +479,7 @@ function RatesPageInner() {
       if (!editingId && activeSnapshot) {
         setForm(snapshotToForm(activeSnapshot))
         // set date to today for a new snapshot
-        setForm(prev => ({ ...prev, effective_date: today(), label: '', notes: '', is_locked: false }))
+        setForm(prev => ({ ...prev, effective_date: localDateStr(), label: '', notes: '', is_locked: false }))
       }
     }
     setShowForm(prev => !prev)
@@ -532,6 +500,7 @@ function RatesPageInner() {
     const irsRate = parseFloat(form.irs_rate)
     const taxRate = parseFloat(form.tax_rate)
     const deprPerMile = parseFloat(form.depreciation_per_mile || '0')
+    const upkeepPerMile = parseFloat(form.upkeep_per_mile || '0')
 
     const found: RateErrors = {
       gas_price: gasPrice > 0 ? undefined : 'Enter a gas price above $0',
@@ -539,6 +508,7 @@ function RatesPageInner() {
       irs_rate: irsRate > 0 ? undefined : 'Enter the IRS rate, such as 0.725',
       tax_rate: taxRate >= 0 && taxRate <= 100 ? undefined : 'Enter a number from 0 to 100',
       depreciation_per_mile: deprPerMile < 0 ? 'Enter 0 or more' : undefined,
+      upkeep_per_mile: upkeepPerMile < 0 ? 'Enter 0 or more' : undefined,
       effective_date: form.effective_date ? undefined : 'Choose a date',
     }
     setErrors(found)
@@ -552,6 +522,7 @@ function RatesPageInner() {
       irs_rate: irsRate,
       tax_rate: taxRate,
       depreciation_per_mile: isNaN(deprPerMile) ? 0 : deprPerMile,
+      upkeep_per_mile: isNaN(upkeepPerMile) ? 0 : upkeepPerMile,
       effective_date: form.effective_date,
       label: form.label || null,
       notes: form.notes || null,

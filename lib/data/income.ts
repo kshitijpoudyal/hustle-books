@@ -24,24 +24,40 @@ export async function fetchIncome(filters?: IncomeFilters): Promise<IncomeEntry[
   return (data ?? []) as IncomeEntry[]
 }
 
-export interface IncomeInsertPayload {
-  user_id: string
+export async function fetchIncomeEntry(id: string): Promise<IncomeEntry | null> {
+  const supabase = createClient()
+  const { data } = await supabase.from('income').select('*').eq('id', id).maybeSingle()
+  return data as IncomeEntry | null
+}
+
+/** The entry saved most recently, for "Repeat last entry". */
+export async function fetchLastIncomeEntry(): Promise<IncomeEntry | null> {
+  const supabase = createClient()
+  const { data } = await supabase
+    .from('income')
+    .select('*, hustle:hustles(id, name, color, icon, category)')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  return data as IncomeEntry | null
+}
+
+export interface IncomePayload {
   hustle_id: string
   amount: number
   description: string | null
-  mileage: number | null
   cogs: number | null
   date: string
-  rate_snapshot_id: string | null
-  fuel_cost_at_log: number | null
-  depreciation_cost_at_log: number | null
   is_taxable: boolean
   receipt_image_url: string | null
+  /** Left out when there is no ride, so a plain income entry needs no trips table */
+  trip_id?: string | null
 }
 
-export async function insertIncome(payload: IncomeInsertPayload): Promise<string | null> {
+/** Creates the entry, or replaces it when the id exists, so retrying a save never makes a second one. */
+export async function saveIncome(payload: IncomePayload & { id: string; user_id: string }): Promise<string | null> {
   const supabase = createClient()
-  const { error } = await supabase.from('income').insert(payload)
+  const { error } = await supabase.from('income').upsert(payload)
   return saveErrorMessage(error)
 }
 

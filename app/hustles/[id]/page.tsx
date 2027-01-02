@@ -16,15 +16,15 @@ import StatCard from '@/components/shared/stat-card'
 import { useProfitSettings } from '@/lib/hooks/use-profit-settings'
 import type { HustleCategory } from '@/lib/utils/constants'
 import { toast } from 'sonner'
-import type { Hustle, IncomeEntry, ExpenseEntry } from '@/lib/types'
+import { fetchTrips } from '@/lib/data/trips'
+import { pairRides, withOldRides } from '@/lib/utils/rides'
+import type { Hustle, IncomeEntry, ExpenseEntry, TransactionEntry, Trip } from '@/lib/types'
 import GoalsList from '@/components/goals/goals-list'
 import { useFeatureFlags } from '@/lib/context/feature-flags-context'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-type TaggedIncome = IncomeEntry & { entry_type: 'income' }
-type TaggedExpense = ExpenseEntry & { entry_type: 'expense' }
-type AnyEntry = TaggedIncome | TaggedExpense
+type AnyEntry = TransactionEntry
 
 // ── Category picker ───────────────────────────────────────────────────────────
 
@@ -156,13 +156,10 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
 
   const [hustle, setHustle] = useState<Hustle | null>(null)
   const [entries, setEntries] = useState<AnyEntry[]>([])
+  const [raw, setRaw] = useState<{ income: IncomeEntry[]; expenses: ExpenseEntry[]; rides: Trip[] }>({ income: [], expenses: [], rides: [] })
   const [loading, setLoading] = useState(true)
   const { profitSettings, loading: profitSettingsLoading } = useProfitSettings()
-  const { netProfit, taxSetAside, ...stats } = useMemo(() => summarizeProfit(
-    entries.filter((e): e is TaggedIncome => e.entry_type === 'income'),
-    entries.filter(e => e.entry_type === 'expense'),
-    profitSettings
-  ), [entries, profitSettings])
+  const { netProfit, taxSetAside, ...stats } = useMemo(() => summarizeProfit(raw.income, raw.expenses, raw.rides, profitSettings), [raw, profitSettings])
   const { flag } = useFeatureFlags()
   const goalsEnabled = flag('GOAL_MILESTONES')
 
@@ -190,10 +187,11 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
   const load = useCallback(async () => {
     const supabase = createClient()
 
-    const [hustleRes, incomeRes, expensesRes] = await Promise.all([
+    const [hustleRes, incomeRes, expensesRes, trips] = await Promise.all([
       supabase.from('hustles').select('*').eq('id', id).single(),
       supabase.from('income').select('*').eq('hustle_id', id).order('date', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('expenses').select('*').eq('hustle_id', id).order('date', { ascending: false }).order('created_at', { ascending: false }),
+      fetchTrips({ hustle_id: id }),
     ])
 
     if (!hustleRes.data) { router.push('/hustles'); return }
@@ -205,10 +203,12 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
     setEditIcon(h.icon)
     setEditCategory(h.category ?? null)
 
-    const incomes: TaggedIncome[] = ((incomeRes.data ?? []) as IncomeEntry[]).map(e => ({ ...e, hustle: h, entry_type: 'income' as const }))
-    const expenses: TaggedExpense[] = ((expensesRes.data ?? []) as ExpenseEntry[]).map(e => ({ ...e, entry_type: 'expense' as const }))
+    const incomes = ((incomeRes.data ?? []) as IncomeEntry[]).map(e => ({ ...e, hustle: h }))
+    const expenses = (expensesRes.data ?? []) as ExpenseEntry[]
+    const { paid, unpaid } = pairRides(incomes, trips)
+    setRaw({ income: incomes, expenses, rides: withOldRides(trips, incomes) })
 
-    const all = [...incomes, ...expenses].sort((a, b) => {
+    const all: AnyEntry[] = [...paid, ...unpaid, ...expenses.map(e => ({ ...e, entry_type: 'expense' as const }))].sort((a, b) => {
       const d = b.date.localeCompare(a.date)
       return d !== 0 ? d : b.created_at.localeCompare(a.created_at)
     })
@@ -371,7 +371,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
               <StatCard
                 label="Est. Taxes"
                 value={formatCurrency(taxSetAside)}
-                sub="Before deductions"
+                sub="After deductions"
                 mobileAspectSquare
                 height="h-40"
               />
@@ -387,8 +387,8 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
             )}
             {stats.mileage > 0 && (
               <StatCard
-                label="Depreciation"
-                value={formatCurrency(stats.depreciation)}
+                label="Car Costs"
+                value={formatCurrency(stats.carCosts.total)}
                 sub={formatMileage(stats.mileage)}
                 mobileAspectSquare
                 height="h-40"
@@ -537,9 +537,9 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
                 <StatCard label="Net Profit" value={formatCurrency(netProfit)} valueColor={netProfit >= 0 ? 'var(--secondary)' : 'var(--expense)'} height="h-48" className="p-8" />
                 {showIncome && <StatCard label="Total Income" value={formatCurrency(stats.income)} height="h-48" className="p-8" />}
                 {showExpenses && <StatCard label="Total Expenses" value={formatCurrency(stats.expenses)} valueColor="var(--expense)" height="h-48" className="p-8" />}
-                {showTax && <StatCard label="Estimated Taxes" value={formatCurrency(taxSetAside)} sub="Before deductions" height="h-48" className="p-8" />}
+                {showTax && <StatCard label="Estimated Taxes" value={formatCurrency(taxSetAside)} sub="After deductions" height="h-48" className="p-8" />}
                 {showCogs && <StatCard label="Cost of Goods" value={formatCurrency(stats.cogs)} valueColor="var(--expense)" height="h-48" className="p-8" />}
-                {showDepr && <StatCard label="Depreciation" value={formatCurrency(stats.depreciation)} sub={formatMileage(stats.mileage)} height="h-48" className="p-8" />}
+                {showDepr && <StatCard label="Car Costs" value={formatCurrency(stats.carCosts.total)} sub={formatMileage(stats.mileage)} height="h-48" className="p-8" />}
               </section>
             )
           })()}
@@ -596,7 +596,7 @@ export default function HustleDetailPage({ params }: { params: Promise<{ id: str
                   </h4>
                   <p className="text-white/70 text-sm mt-3 font-medium">
                     {stats.mileage > 0
-                      ? `${stats.mileage.toLocaleString()} miles · ${formatCurrency(stats.depreciation)} vehicle depreciation`
+                      ? `${stats.mileage.toLocaleString()} miles · ${formatCurrency(stats.carCosts.total)} car costs`
                       : 'After expenses, cost of goods and any tax or depreciation you include.'}
                   </p>
                 </div>

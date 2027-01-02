@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { toast } from 'sonner'
 import { getCached, setCached, invalidateCache } from '@/lib/utils/query-cache'
 import { getRateSnapshots, createSnapshot, editSnapshot, removeSnapshot, setSnapshotLock } from '@/lib/services/rates'
+import { resolveSnapshot } from '@/lib/utils/rate-resolver'
+import { localDateStr } from '@/lib/utils/dates'
 import type { RateSnapshot } from '@/lib/types'
 import type { RateSnapshotWithCount } from '@/lib/services/rates'
 
@@ -26,7 +28,8 @@ export function useRates() {
 
   useEffect(() => { load() }, [load])
 
-  const activeSnapshot = snapshots[0] ?? null
+  // Rates can be saved ahead of time, so the newest set may not be in force yet
+  const activeSnapshot = resolveSnapshot(snapshots, localDateStr())
 
   async function createSnapshotHandler(data: Omit<RateSnapshot, 'id' | 'user_id' | 'created_at'>) {
     const result = await createSnapshot(data, snapshots)

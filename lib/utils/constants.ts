@@ -16,7 +16,7 @@ export const EXPENSE_CATEGORIES = [
   { value: 'fuel', label: 'Fuel' },
   { value: 'fees', label: 'Fees' },
   { value: 'supplies', label: 'Supplies' },
-  { value: 'maintenance', label: 'Maintenance' },
+  { value: 'maintenance', label: 'Car maintenance' },
   { value: 'phone', label: 'Phone' },
   { value: 'other', label: 'Other' },
 ] as const
@@ -70,9 +70,19 @@ export const DEFAULT_RATE_SNAPSHOT = {
   irs_rate: 0.725,
   tax_rate: 25.0,
   depreciation_per_mile: 0.35,
+  upkeep_per_mile: 0,
   is_locked: false,
   notes: 'Default rates — update in Settings. Set your depreciation rate too!',
 }
+
+/** Receipts for the car. Rides already carry these costs per mile, so from the start date below they are records only. */
+export const CAR_EXPENSE_CATEGORIES: readonly string[] = ['fuel', 'maintenance']
+
+/**
+ * From this date a ride's gas, wear, upkeep and tolls come off profit. Before it, fill-ups and
+ * repairs did, so past profit stays on that method. Users can move it in Settings.
+ */
+export const RIDE_COSTS_DEFAULT_START = '2027-01-01'
 
 /** Used when the user has no rates saved */
 export const DEFAULT_TAX_RATE = 25

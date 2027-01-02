@@ -5,7 +5,14 @@ import { ChevronDown, Check } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useDashboard } from '@/lib/hooks/use-dashboard'
 import { formatCurrency, formatMileage, formatIrsRate, formatTaxRate } from '@/lib/utils/formatters'
+import { useHustles } from '@/lib/hooks/use-hustles'
+import { useTaxYear } from '@/lib/hooks/use-tax-year'
 import StatCard from '@/components/shared/stat-card'
+import YearFiguresForm from '@/components/tax/year-figures-form'
+import PlatformCheckCard from '@/components/tax/platform-check'
+import ScheduleCCard from '@/components/tax/schedule-c-card'
+import LateDatesCard from '@/components/tax/late-dates-card'
+import type { ExpenseEntry, Hustle, IncomeEntry, Trip } from '@/lib/types'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -28,7 +35,7 @@ function YearDropdown({ value, options, onChange }: { value: string; options: Ye
     <div className="relative">
       <button
         onClick={() => setOpen(prev => !prev)}
-        className="flex items-center gap-3 px-6 py-3 rounded-full font-label text-sm uppercase tracking-widest bg-[var(--primary)] text-[var(--on-primary)]"
+        className="flex items-center gap-3 px-6 py-3 rounded-full font-label text-sm uppercase tracking-widest flex-shrink-0 bg-[var(--primary)] text-[var(--on-primary)]"
       >
         <span>{selected?.label ?? value}</span>
         <ChevronDown
@@ -74,23 +81,28 @@ function YearDropdown({ value, options, onChange }: { value: string; options: Ye
 
 // ── Hook: fetch distinct years with data ──────────────────────────────────────
 
-function useDataYears(): { options: YearOption[]; loading: boolean } {
+function useDataYears(): { options: YearOption[]; latest: number; loading: boolean } {
   const [years, setYears] = useState<number[]>([])
+  const [latest, setLatest] = useState(CURRENT_YEAR)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     async function load() {
       const supabase = createClient()
-      const [incomeRes, expenseRes] = await Promise.all([
+      const [incomeRes, expenseRes, tripRes] = await Promise.all([
         supabase.from('income').select('date'),
         supabase.from('expenses').select('date'),
+        supabase.from('trips').select('date'),
       ])
       const allDates = [
         ...(incomeRes.data ?? []).map((r: { date: string }) => r.date),
         ...(expenseRes.data ?? []).map((r: { date: string }) => r.date),
+        ...(tripRes.data ?? []).map((r: { date: string }) => r.date),
       ]
-      const unique = [...new Set(allDates.map(d => Number(d.slice(0, 4))))].sort((a, b) => b - a)
+      // This year and last are always there, so a year with nothing logged can still be filled in
+      const unique = [...new Set([CURRENT_YEAR, CURRENT_YEAR - 1, ...allDates.map(d => Number(d.slice(0, 4)))])].sort((a, b) => b - a)
       setYears(unique)
+      if (allDates.length > 0) setLatest(Math.max(...allDates.map(d => Number(d.slice(0, 4)))))
       setLoading(false)
     }
     load()
@@ -101,413 +113,145 @@ function useDataYears(): { options: YearOption[]; loading: boolean } {
     { value: 'all', label: 'All Time' },
   ], [years])
 
-  return { options, loading }
+  return { options, latest, loading }
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function TaxPage() {
-  const { options, loading: yearsLoading } = useDataYears()
-  const [selected, setSelected] = useState(String(CURRENT_YEAR))
-
-  // Once years load, default to most recent year that has data
-  useEffect(() => {
-    if (!yearsLoading && options.length > 0 && options[0].value !== 'all') {
-      setSelected(options[0].value)
-    }
-  }, [yearsLoading]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { options, latest, loading: yearsLoading } = useDataYears()
+  // Starts on the most recent year with entries, until another is chosen
+  const [chosen, setSelected] = useState<string | null>(null)
+  const selected = chosen ?? String(latest)
 
   const customRange = useMemo(() => getYearRange(selected), [selected])
   const periodLabel = selected === 'all' ? 'All Time' : selected
 
-  const {
-    totalIncome,
-    taxableIncome,
-    taxSetAside,
-    totalMileage,
-    irsDeduction: { total: irsDeduction, lines: irsLines },
-    totalDepreciation,
-    totalFuelCost,
-    hustleStats,
-    activeSnapshot,
-    loading,
-  } = useDashboard('year', customRange)
-
-  const nonTaxableIncome = totalIncome - taxableIncome
-  const irsRates = irsLines.map(line => formatIrsRate(line.rate)).join(' + ')
-  const irsDeductionSub = irsLines.length > 1
-    ? `${irsLines.length} IRS rates by trip date`
-    : irsLines.length === 1 ? `${irsRates} × ${formatMileage(irsLines[0].miles)}` : undefined
+  const { totals, income, expenses, rides, irsDeduction, hustleStats, activeSnapshot, loading, refresh } = useDashboard('year', customRange)
+  const { hustles } = useHustles()
 
   return (
-    <div className="min-h-screen bg-[var(--surface)]">
+    <div className="min-h-screen bg-[var(--surface)] px-6 lg:px-8 pt-2 lg:pt-8 pb-32 lg:pb-16 space-y-6 lg:space-y-8">
 
-      {/* ══════════════════ MOBILE ══════════════════ */}
-      <div className="lg:hidden pb-32">
-
-        <main className="px-6 mt-2 space-y-8">
-
-          {/* Page title + year selector */}
-          <div className="flex items-start justify-between">
-            <div>
-              <h2 className="font-headline font-black text-3xl text-[var(--primary)] tracking-tight">Tax Summary</h2>
-              <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-1">
-                {periodLabel}
-              </p>
-            </div>
-            {!yearsLoading && options.length > 0 && (
-              <YearDropdown value={selected} options={options} onChange={setSelected} />
-            )}
-          </div>
-
-          {/* Key numbers 2×2 grid */}
-          <section className="grid grid-cols-2 gap-4">
-            <StatCard
-              label="Estimated Tax"
-              value={formatCurrency(taxSetAside)}
-              sub={activeSnapshot ? `${formatTaxRate(activeSnapshot.tax_rate)}, before deductions` : undefined}
-              accent
-              height="h-36"
-              loading={loading}
-            />
-            <StatCard
-              label="Taxable Income"
-              value={formatCurrency(taxableIncome)}
-              sub="Income marked taxable"
-              height="h-36"
-              loading={loading}
-            />
-            <StatCard
-              label="IRS Mileage Deduction"
-              value={formatCurrency(irsDeduction)}
-              sub={irsDeductionSub}
-              height="h-36"
-              loading={loading}
-            />
-            <StatCard
-              label="Total Miles"
-              value={formatMileage(totalMileage)}
-              sub="Business miles driven"
-              height="h-36"
-              loading={loading}
-            />
-          </section>
-
-          {/* Income breakdown */}
-          <section className="bg-[var(--surface-container-low)] squircle p-6 space-y-4">
-            <h3 className="font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">
-              Income Breakdown
-            </h3>
-            {loading ? (
-              <div className="space-y-3">
-                {[1,2].map(i => <div key={i} className="h-8 rounded-full bg-[var(--surface-container-high)] animate-pulse" />)}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="font-headline font-semibold text-sm text-[var(--primary)]">Taxable Income</p>
-                    <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Marked taxable</p>
-                  </div>
-                  <span className="font-headline font-black text-base text-[var(--primary)]">{formatCurrency(taxableIncome)}</span>
-                </div>
-                <div className="h-px bg-[var(--surface-container-high)]" />
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="font-headline font-semibold text-sm text-[var(--on-surface-variant)]">Non-Taxable Income</p>
-                    <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Not included in the tax estimate</p>
-                  </div>
-                  <span className="font-headline font-black text-base text-[var(--on-surface-variant)]">{formatCurrency(nonTaxableIncome)}</span>
-                </div>
-              </div>
-            )}
-          </section>
-
-          {/* Deduction reference */}
-          <section className="bg-[var(--surface-container-low)] squircle p-6 space-y-4">
-            <div className="flex justify-between items-start">
-              <h3 className="font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">
-                Cost Reference
-              </h3>
-              <span
-                className="px-2 py-0.5 rounded-full font-label text-[11px] font-bold"
-                style={{ backgroundColor: 'rgba(0,106,104,0.1)', color: 'var(--secondary)' }}
-              >
-                IRS Reference
-              </span>
-            </div>
-            {loading ? (
-              <div className="space-y-3">
-                {[1,2,3].map(i => <div key={i} className="h-8 rounded-full bg-[var(--surface-container-high)] animate-pulse" />)}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {/* Mileage Deduction */}
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="font-headline font-semibold text-sm text-[var(--on-surface-variant)]">Mileage Deduction</p>
-                    {irsLines.map(line => (
-                      <p key={line.rate} className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
-                        {formatMileage(line.miles)} × {formatIrsRate(line.rate)}{irsLines.length > 1 && ` = ${formatCurrency(line.deduction)}`}
-                      </p>
-                    ))}
-                  </div>
-                  <span className="font-headline font-black text-base text-[var(--on-surface-variant)]">{formatCurrency(irsDeduction)}</span>
-                </div>
-                <div className="h-px bg-[var(--surface-container-high)]" />
-                {/* Vehicle Depreciation */}
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="font-headline font-semibold text-sm text-[var(--primary)]">Vehicle Depreciation</p>
-                    <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
-                      {formatMileage(totalMileage)} × {activeSnapshot?.depreciation_per_mile ? `$${activeSnapshot.depreciation_per_mile}/mi` : '—'}
-                    </p>
-                  </div>
-                  <span className="font-headline font-black text-base" style={{ color: 'var(--expense)' }}>
-                    {totalDepreciation > 0 && '−'}{formatCurrency(totalDepreciation)}
-                  </span>
-                </div>
-                <div className="h-px bg-[var(--surface-container-high)]" />
-                {/* Mileage Deduction Minus Depreciation */}
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="font-headline font-semibold text-sm" style={{ color: 'var(--secondary)' }}>Mileage Deduction Minus Depreciation</p>
-                    <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">What&apos;s left for gas and upkeep</p>
-                  </div>
-                  <span className="font-headline font-black text-base" style={{ color: 'var(--secondary)' }}>{formatCurrency(irsDeduction - totalDepreciation)}</span>
-                </div>
-              </div>
-            )}
-          </section>
-
-          {/* Per-hustle breakdown */}
-          {!loading && hustleStats.length > 0 && (
-            <section className="space-y-3">
-              <h3 className="font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">
-                Per-Hustle Breakdown
-              </h3>
-              {hustleStats.map(({ hustle, income, profit }) => {
-                const hustleTaxable = income // simplified — we don't have per-hustle taxable split here
-                return (
-                  <div
-                    key={hustle.id}
-                    className="bg-[var(--surface-container-low)] squircle p-5 flex justify-between items-center"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: hustle.color }}
-                      />
-                      <div className="min-w-0">
-                        <p className="font-headline font-bold text-sm text-[var(--primary)] truncate">{hustle.name}</p>
-                        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
-                          {formatCurrency(income)} income
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right flex-shrink-0 ml-4">
-                      <p
-                        className="font-headline font-black text-sm"
-                        style={{ color: profit >= 0 ? 'var(--secondary)' : 'var(--expense)' }}
-                      >
-                        {formatCurrency(profit)}
-                      </p>
-                      <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
-                        net profit
-                      </p>
-                    </div>
-                  </div>
-                )
-              })}
-            </section>
-          )}
-
-        </main>
+      <div className="flex items-start lg:items-end justify-between gap-4">
+        <div>
+          <h2 className="font-headline font-black text-3xl lg:text-4xl text-[var(--primary)] tracking-tight">Tax Summary</h2>
+          <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-1 lg:mt-2">
+            {periodLabel}{activeSnapshot && ` · ${formatTaxRate(activeSnapshot.tax_rate)} set-aside rate`}
+          </p>
+        </div>
+        {!yearsLoading && <YearDropdown value={selected} options={options} onChange={setSelected} />}
       </div>
 
-      {/* ══════════════════ DESKTOP ══════════════════ */}
-      <div className="hidden lg:block">
-        <main className="pt-8 pb-16 px-8">
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
+        <StatCard label="Estimated Tax" value={formatCurrency(totals.taxSetAside)} sub="After deductions" accent height="min-h-36" loading={loading} />
+        <StatCard label="Taxable Income" value={formatCurrency(totals.taxableIncome)} sub="Before deductions" height="min-h-36" loading={loading} />
+        <StatCard label="IRS Mileage Deduction" value={formatCurrency(irsDeduction.total)} sub={irsDeduction.lines.length > 1 ? `${irsDeduction.lines.length} IRS rates by ride date` : undefined} height="min-h-36" loading={loading} />
+        <StatCard label="Business Miles" value={formatMileage(totals.mileage)} height="min-h-36" loading={loading} />
+      </section>
 
-          {/* Header row */}
-          <div className="flex items-end justify-between mb-10">
-            <div>
-              <h2 className="font-headline font-black text-4xl text-[var(--primary)] tracking-tight">Tax Summary</h2>
-              <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-2">
-                {periodLabel} · {activeSnapshot ? `${formatTaxRate(activeSnapshot.tax_rate)} set-aside rate` : 'No rates set'}{irsRates && ` · ${irsRates} IRS rate`}
-              </p>
-            </div>
-            {!yearsLoading && options.length > 0 && (
-              <YearDropdown value={selected} options={options} onChange={setSelected} />
-            )}
-          </div>
-
-          {/* 4-col stat cards */}
-          <section className="grid grid-cols-4 gap-6 mb-10">
-            <StatCard
-              label="Estimated Tax"
-              value={formatCurrency(taxSetAside)}
-              sub={activeSnapshot ? `${formatTaxRate(activeSnapshot.tax_rate)} of taxable income, before deductions` : undefined}
-              accent
-              height="h-36"
-              loading={loading}
-            />
-            <StatCard
-              label="Taxable Income"
-              value={formatCurrency(taxableIncome)}
-              sub={`${formatCurrency(nonTaxableIncome)} non-taxable`}
-              height="h-36"
-              loading={loading}
-            />
-            <StatCard
-              label="IRS Mileage Deduction"
-              value={formatCurrency(irsDeduction)}
-              sub={irsDeductionSub}
-              height="h-36"
-              loading={loading}
-            />
-            <StatCard
-              label="Total Miles"
-              value={formatMileage(totalMileage)}
-              sub="Business miles"
-              height="h-36"
-              loading={loading}
-            />
-          </section>
-
-          {/* Two-col layout: Income breakdown + Cost reference */}
-          <div className="grid grid-cols-2 gap-6 mb-10">
-
-            {/* Income breakdown */}
-            <section className="bg-[var(--surface-container-low)] squircle p-8 space-y-6">
-              <h3 className="font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Income Breakdown</h3>
-              {loading ? (
-                <div className="space-y-4">{[1,2].map(i => <div key={i} className="h-10 rounded-full bg-[var(--surface-container-high)] animate-pulse" />)}</div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <p className="font-headline font-semibold text-base text-[var(--primary)]">Taxable Income</p>
-                      <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5">Marked taxable</p>
-                    </div>
-                    <span className="font-headline font-black text-xl text-[var(--primary)]">{formatCurrency(taxableIncome)}</span>
-                  </div>
-                  <div className="h-px bg-[var(--surface-container-high)]" />
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <p className="font-headline font-semibold text-base text-[var(--on-surface-variant)]">Non-Taxable Income</p>
-                      <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5">Not included in the tax estimate</p>
-                    </div>
-                    <span className="font-headline font-black text-xl text-[var(--on-surface-variant)]">{formatCurrency(nonTaxableIncome)}</span>
-                  </div>
-                  <div className="h-px bg-[var(--surface-container-high)]" />
-                  <div className="flex justify-between items-center">
-                    <p className="font-headline font-semibold text-base text-[var(--on-surface-variant)]">Total Income</p>
-                    <span className="font-headline font-black text-xl text-[var(--primary)]">{formatCurrency(taxableIncome + nonTaxableIncome)}</span>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            {/* Cost reference */}
-            <section className="bg-[var(--surface-container-low)] squircle p-8 space-y-6">
-              <div className="flex justify-between items-center">
-                <h3 className="font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)]">Cost Reference</h3>
-                <span
-                  className="px-2 py-0.5 rounded-full font-label text-[11px] font-bold"
-                  style={{ backgroundColor: 'rgba(0,106,104,0.1)', color: 'var(--secondary)' }}
-                >
-                  IRS Reference
-                </span>
-              </div>
-              {loading ? (
-                <div className="space-y-4">{[1,2,3].map(i => <div key={i} className="h-10 rounded-full bg-[var(--surface-container-high)] animate-pulse" />)}</div>
-              ) : (
-                <div className="space-y-4">
-                  {/* Mileage Deduction */}
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <p className="font-headline font-semibold text-base text-[var(--on-surface-variant)]">Mileage Deduction</p>
-                      {irsLines.map(line => (
-                        <p key={line.rate} className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5">
-                          {formatMileage(line.miles)} × {formatIrsRate(line.rate)}{irsLines.length > 1 && ` = ${formatCurrency(line.deduction)}`}
-                        </p>
-                      ))}
-                    </div>
-                    <span className="font-headline font-black text-xl text-[var(--on-surface-variant)]">{formatCurrency(irsDeduction)}</span>
-                  </div>
-                  <div className="h-px bg-[var(--surface-container-high)]" />
-                  {/* Vehicle Depreciation */}
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <p className="font-headline font-semibold text-base text-[var(--primary)]">Vehicle Depreciation</p>
-                      <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5">
-                        {formatMileage(totalMileage)} × {activeSnapshot?.depreciation_per_mile ? `$${activeSnapshot.depreciation_per_mile}/mi` : '—'}
-                      </p>
-                    </div>
-                    <span className="font-headline font-black text-xl" style={{ color: 'var(--expense)' }}>{totalDepreciation > 0 && '−'}{formatCurrency(totalDepreciation)}</span>
-                  </div>
-                  <div className="h-px bg-[var(--surface-container-high)]" />
-                  {/* Mileage Deduction Minus Depreciation */}
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <p className="font-headline font-semibold text-base" style={{ color: 'var(--secondary)' }}>Mileage Deduction Minus Depreciation</p>
-                      <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] mt-0.5">What&apos;s left for gas and upkeep</p>
-                    </div>
-                    <span className="font-headline font-black text-xl" style={{ color: 'var(--secondary)' }}>{formatCurrency(irsDeduction - totalDepreciation)}</span>
-                  </div>
-                </div>
-              )}
-            </section>
-          </div>
-
-          {/* Per-hustle breakdown */}
-          {!loading && hustleStats.length > 0 && (
-            <section className="bg-[var(--surface-container-low)] squircle p-8">
-              <h3 className="font-label text-[11px] font-semibold uppercase tracking-wider text-[var(--on-surface-variant)] mb-6">Per-Hustle Breakdown</h3>
-              <div className="space-y-2">
-                {hustleStats.map(({ hustle, income, expenses, profit }) => (
-                  <div
-                    key={hustle.id}
-                    className="flex items-center justify-between p-5 rounded-2xl hover:bg-[var(--surface)] transition-colors"
-                  >
-                    <div className="flex items-center gap-4 min-w-0 flex-1">
-                      <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: hustle.color }} />
-                      <p className="font-headline font-bold text-base text-[var(--primary)] truncate">{hustle.name}</p>
-                    </div>
-                    <div className="grid grid-cols-3 gap-8 flex-shrink-0 text-right">
-                      <div>
-                        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Income</p>
-                        <p className="font-headline font-bold text-sm text-[var(--primary)]">{formatCurrency(income)}</p>
-                      </div>
-                      <div>
-                        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Expenses</p>
-                        <p className="font-headline font-bold text-sm" style={{ color: 'var(--expense)' }}>{formatCurrency(expenses)}</p>
-                      </div>
-                      <div>
-                        <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">Net Profit</p>
-                        <p className="font-headline font-black text-sm" style={{ color: profit >= 0 ? 'var(--secondary)' : 'var(--expense)' }}>
-                          {formatCurrency(profit)}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+      {!loading && (
+        <section className="bg-[var(--surface-container-low)] squircle p-6 lg:p-8">
+          <h3 className="font-headline font-bold text-xl text-[var(--primary)]">How the estimate works</h3>
+          <dl className="mt-5 space-y-3">
+            <EstimateRow label="Taxable income" value={totals.taxableIncome} />
+            {irsDeduction.lines.map(line => (
+              <EstimateRow key={line.rate} label={`${formatMileage(line.miles)} at ${formatIrsRate(line.rate)}`} value={-line.deduction} />
+            ))}
+            {totals.taxDeductions.tolls > 0 && <EstimateRow label="Tolls and parking" value={-totals.taxDeductions.tolls} />}
+            {totals.taxDeductions.expenses > 0 && <EstimateRow label="Expenses, without gas and car repairs" value={-totals.taxDeductions.expenses} />}
+            {totals.taxDeductions.cogs > 0 && <EstimateRow label="Cost of goods" value={-totals.taxDeductions.cogs} />}
+            <EstimateRow label="Left to tax" value={totals.taxableProfit} strong />
+          </dl>
+          {totals.income > totals.taxableIncome && (
+            <p className="text-sm text-[var(--on-surface-variant)] mt-4">
+              {formatCurrency(totals.income - totals.taxableIncome)} of non-taxable income is left out.
+            </p>
           )}
+        </section>
+      )}
 
-          {/* Empty state */}
-          {!loading && hustleStats.length === 0 && (
-            <div className="py-20 text-center">
-              <p className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)] ">
-                No income logged for {periodLabel.toLowerCase()}
-              </p>
-            </div>
-          )}
+      {!loading && selected !== 'all' && (
+        <TaxFiling key={selected} year={Number(selected)} hustles={hustles} income={income} expenses={expenses} rides={rides} onEstimateSaved={refresh} />
+      )}
 
-        </main>
-      </div>
+      {!loading && hustleStats.length > 0 && (
+        <section className="bg-[var(--surface-container-low)] squircle p-6 lg:p-8">
+          <h3 className="font-headline font-bold text-xl text-[var(--primary)] mb-5">By hustle</h3>
+          <div className="space-y-5">
+            {hustleStats.map(({ hustle, income: earned, expenses: spent, carCosts, profit }) => (
+              <div key={hustle.id} className="lg:flex lg:items-center lg:justify-between gap-6">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: hustle.color }} />
+                  <p className="font-headline font-bold text-base text-[var(--primary)] truncate">{hustle.name}</p>
+                </div>
+                <dl className="grid grid-cols-3 gap-4 lg:gap-10 mt-2 lg:mt-0 lg:text-right">
+                  {[
+                    { label: 'Income', value: earned, color: 'var(--primary)' },
+                    { label: 'Costs', value: spent + carCosts, color: 'var(--expense)' },
+                    { label: 'Net profit', value: profit, color: profit >= 0 ? 'var(--secondary)' : 'var(--expense)' },
+                  ].map(cell => (
+                    <div key={cell.label}>
+                      <dt className="font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">{cell.label}</dt>
+                      <dd className="font-label font-semibold text-sm tabular-nums" style={{ color: cell.color }}>{formatCurrency(cell.value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!loading && hustleStats.length === 0 && (
+        <p className="py-16 text-center font-label text-[11px] uppercase tracking-wider text-[var(--on-surface-variant)]">
+          Nothing logged for {periodLabel.toLowerCase()}
+        </p>
+      )}
     </div>
+  )
+}
+
+function EstimateRow({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <dt className={`text-sm text-[var(--on-surface)] ${strong ? 'font-bold' : ''}`}>{label}</dt>
+      <dd className={`font-label tabular-nums whitespace-nowrap text-[var(--primary)] ${strong ? 'text-xl font-bold' : 'text-base font-semibold'}`}>
+        {value < 0 ? '−' : ''}{formatCurrency(Math.abs(value))}
+      </dd>
+    </div>
+  )
+}
+
+interface TaxFilingProps {
+  year: number
+  hustles: Hustle[]
+  income: IncomeEntry[]
+  expenses: ExpenseEntry[]
+  rides: Trip[]
+  onEstimateSaved: () => void
+}
+
+/** What you need to file one year: the delivery app check and the Schedule C figures. */
+function TaxFiling({ year, hustles, income, expenses, rides, onEstimateSaved }: TaxFilingProps) {
+  const { taxYear, loading, save, saveEstimate } = useTaxYear(year)
+  if (loading || !taxYear) return <div className="squircle h-80 bg-[var(--surface-container-low)] animate-pulse" />
+  const app = hustles.find(h => h.id === taxYear.platform_hustle_id)
+  return (
+    <>
+      <YearFiguresForm taxYear={taxYear} hustles={hustles} onSave={save} />
+      {app && (
+        <PlatformCheckCard
+          taxYear={taxYear} hustle={app} income={income} rides={rides}
+          onUseEstimate={async (hustleId, miles, id) => {
+            const ok = await saveEstimate(hustleId, miles, id)
+            if (ok) onEstimateSaved()
+            return ok
+          }}
+        />
+      )}
+      <ScheduleCCard taxYear={taxYear} hustles={hustles} income={income} expenses={expenses} rides={rides} />
+      <LateDatesCard entries={[...income, ...expenses]} />
+    </>
   )
 }

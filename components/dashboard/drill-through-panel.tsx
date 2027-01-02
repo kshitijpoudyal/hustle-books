@@ -3,14 +3,16 @@
 import { useEffect } from 'react'
 import { X } from 'lucide-react'
 import { useUserSettings } from '@/lib/context/user-settings-context'
-import { formatCurrency, formatTaxRate } from '@/lib/utils/formatters'
+import { formatCurrency, formatMileage, formatTaxRate } from '@/lib/utils/formatters'
+import type { ProfitSummary } from '@/lib/utils/calculations'
 
-export type DrillKey = 'net-profit' | 'income' | 'expenses' | 'taxes' | 'cogs'
+export type DrillKey = 'net-profit' | 'income' | 'expenses' | 'taxes' | 'cogs' | 'car-costs'
 
 interface HustleStat {
   hustle: { id: string; name: string; color: string }
   income: number
   expenses: number
+  carCosts: number
   profit: number
 }
 
@@ -18,13 +20,7 @@ interface DrillThroughPanelProps {
   drillKey: DrillKey | null
   onClose: () => void
   periodLabel: string
-  totalIncome: number
-  totalExpenses: number
-  totalCogs: number
-  totalDepreciation: number
-  netProfit: number
-  taxSetAside: number
-  taxableIncome: number
+  totals: ProfitSummary
   taxRate: number
   hustleStats: HustleStat[]
 }
@@ -35,6 +31,7 @@ const DRILL_TITLES: Record<DrillKey, string> = {
   expenses: 'Expense Breakdown',
   taxes: 'Tax Breakdown',
   cogs: 'Cost of Goods',
+  'car-costs': 'Car Costs',
 }
 
 // ─── Sub-panels ──────────────────────────────────────────────────────────────
@@ -109,29 +106,23 @@ function HustleBarList({
   )
 }
 
-function NetProfitContent({
-  totalIncome,
-  totalExpenses,
-  totalCogs,
-  totalDepreciation,
-  taxSetAside,
-  netProfit,
-}: Pick<
-  DrillThroughPanelProps,
-  'totalIncome' | 'totalExpenses' | 'totalCogs' | 'totalDepreciation' | 'taxSetAside' | 'netProfit'
->) {
-  const { includeTaxInProfit, includeDeprInProfit } = useUserSettings()
-  const rows: Array<{ label: string; value: number; sign: '+' | '−'; muted?: boolean }> = [
-    { label: 'Income', value: totalIncome, sign: '+' },
-    { label: 'Expenses', value: totalExpenses, sign: '−' },
-    ...(totalCogs > 0
-      ? [{ label: 'Cost of goods', value: totalCogs, sign: '−' as const }]
-      : []),
-    ...(includeTaxInProfit ? [{ label: 'Tax set-aside', value: taxSetAside, sign: '−' as const }] : []),
-    ...(includeDeprInProfit && totalDepreciation > 0
-      ? [{ label: 'Depreciation', value: totalDepreciation, sign: '−' as const }]
-      : []),
+type Row = { label: string; value: number; sign: '+' | '−' }
+
+function NetProfitContent({ totals }: { totals: ProfitSummary }) {
+  const { includeTaxInProfit } = useUserSettings()
+  const { carCosts } = totals
+  const minus = (label: string, value: number): Row[] => (value > 0 ? [{ label, value, sign: '−' }] : [])
+  const rows: Row[] = [
+    { label: 'Income', value: totals.income, sign: '+' },
+    { label: 'Expenses', value: totals.expenses, sign: '−' },
+    ...minus('Cost of goods', totals.cogs),
+    ...minus('Gas for rides', carCosts.gas),
+    ...minus('Car wear', carCosts.wear),
+    ...minus('Car upkeep', carCosts.upkeep),
+    ...minus('Tolls and parking', carCosts.tolls),
+    ...(includeTaxInProfit ? [{ label: 'Tax set-aside', value: totals.taxSetAside, sign: '−' as const }] : []),
   ]
+  const { netProfit } = totals
 
   return (
     <div>
@@ -178,52 +169,52 @@ function NetProfitContent({
   )
 }
 
-function TaxContent({
-  taxableIncome,
-  nonTaxableIncome,
-  taxRate,
-  taxSetAside,
-}: {
-  taxableIncome: number
-  nonTaxableIncome: number
-  taxRate: number
-  taxSetAside: number
-}) {
+function PlainRow({ label, value }: { label: string; value: string }) {
+  return (
+    <li className="flex items-center justify-between">
+      <span className="font-label text-[11px] uppercase tracking-wider" style={{ color: 'var(--on-surface-variant)' }}>
+        {label}
+      </span>
+      <span className="font-headline font-bold text-sm" style={{ color: 'var(--on-surface)' }}>{value}</span>
+    </li>
+  )
+}
+
+function CarCostsContent({ totals }: { totals: ProfitSummary }) {
+  const { carCosts, mileage, recordedOnly } = totals
+  return (
+    <div>
+      <ul className="space-y-3">
+        <PlainRow label="Miles" value={formatMileage(mileage)} />
+        <PlainRow label="Gas" value={formatCurrency(carCosts.gas)} />
+        <PlainRow label="Wear" value={formatCurrency(carCosts.wear)} />
+        <PlainRow label="Upkeep" value={formatCurrency(carCosts.upkeep)} />
+        <PlainRow label="Tolls and parking" value={formatCurrency(carCosts.tolls)} />
+        <PlainRow label="Total" value={formatCurrency(carCosts.total)} />
+      </ul>
+      {recordedOnly > 0 && (
+        <p className="font-body text-xs mt-4 leading-relaxed" style={{ color: 'var(--on-surface-variant)' }}>
+          Gas and repair receipts of {formatCurrency(recordedOnly)} are kept as records. They don&apos;t lower profit again.
+        </p>
+      )}
+    </div>
+  )
+}
+
+function TaxContent({ totals, taxRate }: { totals: ProfitSummary; taxRate: number }) {
+  const { taxDeductions: d, taxSetAside } = totals
+  const nonTaxable = totals.income - totals.taxableIncome
+  const minus = (label: string, value: number) => value > 0 && <PlainRow label={`− ${label}`} value={formatCurrency(value)} />
   return (
     <ul className="space-y-3">
-      <li className="flex items-center justify-between">
-        <span
-          className="font-label text-[11px] uppercase tracking-wider"
-          style={{ color: 'var(--on-surface-variant)' }}
-        >
-          Taxable Income
-        </span>
-        <span className="font-headline font-bold text-sm" style={{ color: 'var(--on-surface)' }}>
-          {formatCurrency(taxableIncome)}
-        </span>
-      </li>
-      <li className="flex items-center justify-between">
-        <span
-          className="font-label text-[11px] uppercase tracking-wider"
-          style={{ color: 'var(--on-surface-variant)' }}
-        >
-          Non-Taxable
-        </span>
-        <span className="font-headline font-bold text-sm" style={{ color: 'var(--on-surface)' }}>
-          {formatCurrency(nonTaxableIncome)}
-        </span>
-      </li>
-      <li className="flex items-center justify-between">
-        <span
-          className="font-label text-[11px] uppercase tracking-wider"
-          style={{ color: 'var(--on-surface-variant)' }}
-        >
-          Tax set-aside rate
-        </span>
-        <span className="font-headline font-bold text-sm" style={{ color: 'var(--on-surface)' }}>
-          {formatTaxRate(taxRate)}
-        </span>
-      </li>
+      <PlainRow label="Taxable income" value={formatCurrency(totals.taxableIncome)} />
+      {nonTaxable > 0 && <PlainRow label="Non-taxable, left out" value={formatCurrency(nonTaxable)} />}
+      {minus('IRS mileage rate', d.mileage)}
+      {minus('Tolls and parking', d.tolls)}
+      {minus('Other expenses', d.expenses)}
+      {minus('Cost of goods', d.cogs)}
+      <PlainRow label="Left to tax" value={formatCurrency(totals.taxableProfit)} />
+      <PlainRow label="Tax set-aside rate" value={formatTaxRate(taxRate)} />
 
       {/* Highlighted set-aside row */}
       <li
@@ -331,13 +322,7 @@ export default function DrillThroughPanel({
   drillKey,
   onClose,
   periodLabel,
-  totalIncome,
-  totalExpenses,
-  totalCogs,
-  totalDepreciation,
-  netProfit,
-  taxSetAside,
-  taxableIncome,
+  totals,
   taxRate,
   hustleStats,
 }: DrillThroughPanelProps) {
@@ -350,8 +335,6 @@ export default function DrillThroughPanel({
   }, [drillKey, onClose])
 
   if (!drillKey) return null
-
-  const nonTaxableIncome = totalIncome - taxableIncome
 
   function renderContent() {
     switch (drillKey) {
@@ -374,27 +357,13 @@ export default function DrillThroughPanel({
           />
         )
       case 'net-profit':
-        return (
-          <NetProfitContent
-            totalIncome={totalIncome}
-            totalExpenses={totalExpenses}
-            totalCogs={totalCogs}
-            totalDepreciation={totalDepreciation}
-            taxSetAside={taxSetAside}
-            netProfit={netProfit}
-          />
-        )
+        return <NetProfitContent totals={totals} />
       case 'taxes':
-        return (
-          <TaxContent
-            taxableIncome={taxableIncome}
-            nonTaxableIncome={nonTaxableIncome}
-            taxRate={taxRate}
-            taxSetAside={taxSetAside}
-          />
-        )
+        return <TaxContent totals={totals} taxRate={taxRate} />
       case 'cogs':
-        return <CogsContent totalCogs={totalCogs} />
+        return <CogsContent totalCogs={totals.cogs} />
+      case 'car-costs':
+        return <CarCostsContent totals={totals} />
       default:
         return null
     }
