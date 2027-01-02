@@ -54,8 +54,14 @@ export async function updateIncome(
   return saveErrorMessage(error)
 }
 
-export async function deleteIncome(id: string): Promise<string | null> {
+/** Deletes the entry and returns the receipt it pointed to, so the file can be deleted too. */
+export async function deleteIncome(id: string): Promise<{ error: string | null; receipt: string | null }> {
   const supabase = createClient()
-  const { error } = await supabase.from('income').delete().eq('id', id)
-  return saveErrorMessage(error)
+  const { data, error } = await supabase
+    .from('income')
+    .delete()
+    .eq('id', id)
+    .select('receipt_image_url')
+    .maybeSingle()
+  return { error: saveErrorMessage(error), receipt: data?.receipt_image_url ?? null }
 }
